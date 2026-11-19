@@ -11,6 +11,7 @@ import {
 
 export const ROUTES = {
   LOGIN: '/login',
+  FORGOT_PASSWORD: '/forgot-password',
   REGISTER: '/register',
   DASHBOARD: '/',
   PROJECTS: '/projects',

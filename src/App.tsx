@@ -8,6 +8,7 @@ import { ROUTES } from './constants/routes';
 import { Spinner } from './components/ui/Spinner';
 
 // Lazy loading des pages
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage').then(m => ({ default: m.ForgotPasswordPage })));
 const LoginPage = lazy(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => import('./pages/RegisterPage').then(m => ({ default: m.RegisterPage })));
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
@@ -37,6 +38,7 @@ function App() {
             <Routes>
               <Route path={ROUTES.LOGIN} element={<LoginPage />} />
               <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
+              <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
 
               {/* Pages réservées aux utilisateurs connectés (sinon redirection vers /login). */}
               <Route element={<ProtectedRoute />}>
