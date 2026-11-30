@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, FolderKanban } from 'lucide-react';
 import { Container } from '../components/ui/Container';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -23,8 +23,10 @@ import { CreateProjectModal } from '../components/projects/CreateProjectModal';
 import { SkeletonTable } from '../components/ui/SkeletonTable';
 import type { Project, ProjectStatus, Priority } from '../types/models';
 import { Alert } from '../components/ui/Alert';
+import { BoutonActualiser } from '../components/ui/BoutonActualiser';
 import { projectService } from '../services/projectService';
 import { ApiError } from '../services/ApiError';
+import { usePermissions } from '../hooks/usePermissions';
 
 function getStatusVariant(status: ProjectStatus) {
   switch (status) {
@@ -67,16 +69,27 @@ function getPriorityLabel(priority: Priority) {
 
 export function ProjectsPage() {
   const navigate = useNavigate();
+  const permissions = usePermissions();
+  const [searchParams] = useSearchParams();
   const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const [search, setSearch] = useState('');
+  // Recherche transmise par la barre de recherche de l'en-tête (?search=...) : appliquée à
+  // l'ouverture de la page et à chaque nouvelle recherche, même si la page est déjà affichée.
+  const paramRecherche = searchParams.get('search') ?? '';
+  const [search, setSearch] = useState(paramRecherche);
+  const [dernierParam, setDernierParam] = useState(paramRecherche);
+  if (paramRecherche !== dernierParam) {
+    setDernierParam(paramRecherche);
+    setSearch(paramRecherche);
+  }
   const [status, setStatus] = useState('all');
   const [priority, setPriority] = useState('all');
   const [sort, setSort] = useState('recent');
   const [view, setView] = useState<ViewMode>('table');
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<Project | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -154,6 +167,48 @@ export function ProjectsPage() {
     setProjects((prev) => [cree, ...prev]);
   };
 
+  const handleUpdate = async (data: Partial<Project>) => {
+    if (!editTarget) return;
+    const modifie = await projectService.update(editTarget.id, data);
+    setProjects((prev) => prev.map((p) => (p.id === modifie.id ? modifie : p)));
+  };
+
+  // Conflit 409 : le projet est relu ; le formulaire garde la saisie jusqu'au clic « Recharger ».
+  const rechargerProjet = async () => {
+    if (!editTarget) return;
+    const actuel = await projectService.getById(editTarget.id);
+    setProjects((prev) => prev.map((p) => (p.id === actuel.id ? actuel : p)));
+    setEditTarget(actuel);
+  };
+
+  // AUD-002, F9 : après un 404, le projet a disparu (retiré de la liste) ; après un 409, il est
+  // relu une fois. Le message d'erreur déjà affiché n'est jamais remplacé.
+  const relireProjetApresEchec = async (id: string, err: unknown) => {
+    const statut = err instanceof ApiError ? err.status : undefined;
+    const retirer = () => setProjects((prev) => prev.filter((p) => p.id !== id));
+    if (statut === 404) {
+      retirer();
+      return;
+    }
+    if (statut !== 409) return;
+    try {
+      const actuel = await projectService.getById(id);
+      setProjects((prev) => prev.map((p) => (p.id === actuel.id ? actuel : p)));
+    } catch (relecture) {
+      if (relecture instanceof ApiError && relecture.status === 404) retirer();
+    }
+  };
+
+  // AUD-002, F9 : actualisation manuelle ; ni le formulaire ouvert ni sa cible ne sont modifiés.
+  const actualiser = async () => {
+    try {
+      setProjects(await projectService.listAll());
+      setError(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Actualisation impossible.');
+    }
+  };
+
   const handleDeleteConfirm = async () => {
     if (!deleteTarget) return;
     setIsDeleting(true);
@@ -162,6 +217,7 @@ export function ProjectsPage() {
       setProjects((prev) => prev.filter((p) => p.id !== deleteTarget.id));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Suppression impossible.');
+      await relireProjetApresEchec(deleteTarget.id, err);
     } finally {
       setIsDeleting(false);
       setDeleteTarget(null);
@@ -174,12 +230,17 @@ export function ProjectsPage() {
         title="Projets"
         description="Gérez tous vos projets en un seul endroit."
         actions={
-          <Button
-            leftIcon={<Plus className="h-4 w-4" />}
-            onClick={() => setIsCreateOpen(true)}
-          >
-            Nouveau projet
-          </Button>
+          <>
+            <BoutonActualiser onActualiser={actualiser} />
+            {permissions.canCreateProject && (
+              <Button
+                leftIcon={<Plus className="h-4 w-4" />}
+                onClick={() => setIsCreateOpen(true)}
+              >
+                Nouveau projet
+              </Button>
+            )}
+          </>
         }
       />
 
@@ -213,14 +274,20 @@ export function ProjectsPage() {
           <EmptyState
             icon={<FolderKanban className="h-6 w-6" />}
             title="Aucun projet trouvé"
-            description="Ajustez vos filtres ou créez un nouveau projet."
+            description={
+              permissions.canCreateProject
+                ? 'Ajustez vos filtres ou créez un nouveau projet.'
+                : 'Ajustez vos filtres : seuls les projets auxquels vous participez sont affichés.'
+            }
             action={
-              <Button
-                leftIcon={<Plus className="h-4 w-4" />}
-                onClick={() => setIsCreateOpen(true)}
-              >
-                Créer un projet
-              </Button>
+              permissions.canCreateProject && (
+                <Button
+                  leftIcon={<Plus className="h-4 w-4" />}
+                  onClick={() => setIsCreateOpen(true)}
+                >
+                  Créer un projet
+                </Button>
+              )
             }
           />
         ) : view === 'table' ? (
@@ -309,7 +376,8 @@ export function ProjectsPage() {
                 key={project.id}
                 project={project}
                 onView={(p) => navigate(`/projects/${p.id}`)}
-                onDelete={(p) => setDeleteTarget(p)}
+                onEdit={permissions.canManageProject(project) ? (p) => setEditTarget(p) : undefined}
+                onDelete={permissions.canDeleteProject ? (p) => setDeleteTarget(p) : undefined}
               />
             ))}
           </div>
@@ -321,6 +389,17 @@ export function ProjectsPage() {
         onClose={() => setIsCreateOpen(false)}
         onCreate={handleCreate}
       />
+
+      {editTarget && (
+        <CreateProjectModal
+          key={editTarget.id}
+          isOpen
+          project={editTarget}
+          onClose={() => setEditTarget(null)}
+          onCreate={handleUpdate}
+          onConflit={rechargerProjet}
+        />
+      )}
 
       <ConfirmDialog
         isOpen={!!deleteTarget}
