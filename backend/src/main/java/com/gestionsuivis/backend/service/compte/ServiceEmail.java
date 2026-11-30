@@ -41,11 +41,13 @@ public class ServiceEmail {
         String identifiant = environnement.getProperty("MAIL_USERNAME", "").trim();
         this.adresseExpediteur = environnement.getProperty("MAIL_FROM", identifiant).trim();
         this.journalSeulement = Boolean.parseBoolean(environnement.getProperty("MAIL_LOG_ONLY", "false").trim());
-        this.expediteur = hote.isEmpty() || journalSeulement ? null : creer(environnement, hote, identifiant);
+        // Identifiant sans mot de passe : configuration incomplète, aucun envoi ne pourrait aboutir.
+        boolean incomplet = !identifiant.isEmpty() && environnement.getProperty("MAIL_PASSWORD", "").isBlank();
+        this.expediteur = hote.isEmpty() || incomplet || journalSeulement ? null : creer(environnement, hote, identifiant);
         if (journalSeulement) {
             log.warn("MAIL_LOG_ONLY=true : les emails (liens compris) sont écrits dans le journal. Développement uniquement.");
         } else if (expediteur == null) {
-            log.warn("MAIL_HOST absent : aucun email ne sera envoyé (mot de passe oublié indisponible).");
+            log.warn("MAIL_HOST ou MAIL_PASSWORD absent : aucun email ne sera envoyé (mot de passe oublié indisponible).");
         }
     }
 
@@ -56,7 +58,9 @@ public class ServiceEmail {
         boolean authentifie = !identifiant.isEmpty();
         if (authentifie) {
             smtp.setUsername(identifiant);
-            smtp.setPassword(environnement.getProperty("MAIL_PASSWORD", ""));
+            // Google affiche ses mots de passe d'application en 4 groupes séparés par des espaces.
+            String motDePasse = environnement.getProperty("MAIL_PASSWORD", "").trim();
+            smtp.setPassword(hote.endsWith("gmail.com") ? motDePasse.replace(" ", "") : motDePasse);
         }
         smtp.setDefaultEncoding("UTF-8");
         Properties p = smtp.getJavaMailProperties();

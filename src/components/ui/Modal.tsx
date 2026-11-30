@@ -39,6 +39,8 @@ export function Modal({ isOpen, onClose, title, description, children, footer, s
     // 2. Focus initial, une seule fois à l'ouverture : premier champ de saisie s'il y en a un,
     //    sinon premier élément focusable (bouton de fermeture).
     const minuterie = setTimeout(() => {
+      // Déjà en train de saisir dans la fenêtre : ne pas déplacer le curseur.
+      if (modal?.contains(document.activeElement)) return;
       const champ = modal?.querySelector<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled])');
       (champ ?? modal?.querySelector<HTMLElement>(SELECTEUR))?.focus();
     }, 50);
