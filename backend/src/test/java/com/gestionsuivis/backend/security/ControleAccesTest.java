@@ -42,7 +42,7 @@ class ControleAccesTest {
         projetA = Donnees.projet("Budget", managerA);
         activiteEmploye = Donnees.activite("Saisie", projetA, employe, StatutActivite.EN_COURS, null);
         when(projets.existsByIdAndMembresUtilisateurId(any(), any())).thenReturn(false);
-        when(activites.existsByProjetIdAndResponsableId(any(), any())).thenReturn(false);
+        when(activites.existsByProjetIdAndResponsableIdAndStatutNot(any(), any(), any())).thenReturn(false);
     }
 
     @Test
@@ -93,7 +93,7 @@ class ControleAccesTest {
         UtilisateurConnecte u = Donnees.connecte(employe);
         assertThat(controle.peutVoirProjet(u, projetA)).isFalse();
 
-        when(activites.existsByProjetIdAndResponsableId(projetA.getId(), employe.getId())).thenReturn(true);
+        when(activites.existsByProjetIdAndResponsableIdAndStatutNot(projetA.getId(), employe.getId(), com.gestionsuivis.backend.entity.StatutActivite.TERMINE)).thenReturn(true);
         assertThat(controle.peutVoirProjet(u, projetA)).isTrue();
         assertThat(controle.peutGererProjet(u, projetA)).isFalse();
 

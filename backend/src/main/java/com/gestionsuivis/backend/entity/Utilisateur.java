@@ -60,6 +60,19 @@ public class Utilisateur {
     @Column(name = "last_login_at")
     private Instant derniereConnexion;
 
+    /** Rôle dans l'équipe éditeur ; renseigné uniquement pour {@link Role#SUPER_ADMIN}. */
+    @Convert(converter = RolePlateforme.Convertisseur.class)
+    @Column(name = "platform_role", length = 20)
+    private RolePlateforme rolePlateforme;
+
+    /** Incrémentée à chaque changement de mot de passe : les jetons émis avant sont refusés. */
+    @Column(name = "token_version", nullable = false)
+    private int versionJeton;
+
+    /** Types de notification refusés par l'utilisateur, séparés par des virgules. */
+    @Column(name = "disabled_notifications", nullable = false, length = 255)
+    private String notificationsDesactivees = "";
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant dateCreation;

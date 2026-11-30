@@ -1,5 +1,5 @@
 import api, { lireTout } from './api';
-import type { HistoryEvent, Role, User } from '../types/models';
+import type { HistoryEvent, NotificationPreferences, Role, User } from '../types/models';
 import type { PaginatedResponse, PaginationParams } from '../types/api';
 
 export interface CreateUserPayload {
@@ -39,6 +39,16 @@ export const userService = {
   /** Modification de son propre profil. */
   async updateMe(payload: { name?: string; email?: string; avatarUrl?: string }): Promise<User> {
     const { data } = await api.patch<User>('/users/me', payload);
+    return data;
+  },
+
+  async notificationPreferences(): Promise<NotificationPreferences> {
+    const { data } = await api.get<NotificationPreferences>('/users/me/notification-preferences');
+    return data;
+  },
+
+  async updateNotificationPreferences(payload: Partial<NotificationPreferences>): Promise<NotificationPreferences> {
+    const { data } = await api.patch<NotificationPreferences>('/users/me/notification-preferences', payload);
     return data;
   },
 

@@ -68,7 +68,8 @@ public class PaginationConfig {
             }
             tri = Sort.by(direction, propriete);
         }
-        return PageRequest.of(numero, taille, tri);
+        // Départage par identifiant : sans lui, des valeurs égales changent de page d'une requête à l'autre.
+        return PageRequest.of(numero, taille, tri.isSorted() && tri.getOrderFor("id") == null ? tri.and(Sort.by("id")) : tri);
     }
 
     private static Sort.Direction lireDirection(String sortOrder) {

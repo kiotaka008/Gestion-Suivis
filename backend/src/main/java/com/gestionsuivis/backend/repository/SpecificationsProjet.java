@@ -4,6 +4,7 @@ import com.gestionsuivis.backend.entity.Activite;
 import com.gestionsuivis.backend.entity.MembreProjet;
 import com.gestionsuivis.backend.entity.Priorite;
 import com.gestionsuivis.backend.entity.Projet;
+import com.gestionsuivis.backend.entity.StatutActivite;
 import com.gestionsuivis.backend.entity.StatutProjet;
 import com.gestionsuivis.backend.security.UtilisateurConnecte;
 import jakarta.persistence.criteria.Predicate;
@@ -42,7 +43,8 @@ public final class SpecificationsProjet {
             Subquery<UUID> affecte = requete.subquery(UUID.class);
             Root<Activite> a = affecte.from(Activite.class);
             affecte.select(a.get("id")).where(cb.equal(a.get("projet").get("id"), racine.get("id")),
-                    cb.equal(a.get("responsable").get("id"), u.id()));
+                    cb.equal(a.get("responsable").get("id"), u.id()),
+                    cb.notEqual(a.get("statut"), StatutActivite.TERMINE));
             ou.add(cb.exists(affecte));
             return cb.or(ou.toArray(Predicate[]::new));
         };

@@ -29,7 +29,7 @@ class PaginationConfigTest {
 
         assertThat(pageable.getPageNumber()).isZero();
         assertThat(pageable.getPageSize()).isEqualTo(PaginationConfig.TAILLE_PAR_DEFAUT);
-        assertThat(pageable.getSort()).isEqualTo(DEFAUT);
+        assertThat(pageable.getSort()).isEqualTo(DEFAUT.and(Sort.by("id")));
     }
 
     @Test

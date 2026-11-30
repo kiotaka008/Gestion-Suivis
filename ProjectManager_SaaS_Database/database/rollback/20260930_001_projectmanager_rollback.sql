@@ -4,6 +4,11 @@
 
 BEGIN;
 
+DROP TABLE IF EXISTS revoked_tokens CASCADE;
+DROP TABLE IF EXISTS password_reset_tokens CASCADE;
+DROP TABLE IF EXISTS invoices CASCADE;
+DROP TABLE IF EXISTS platform_settings CASCADE;
+DROP SEQUENCE IF EXISTS invoice_number_seq;
 DROP TABLE IF EXISTS ai_usage_events CASCADE;
 DROP TABLE IF EXISTS ai_messages CASCADE;
 DROP TABLE IF EXISTS ai_conversations CASCADE;

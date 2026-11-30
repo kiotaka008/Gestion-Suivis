@@ -1,0 +1,119 @@
+package com.gestionsuivis.backend.service.compte;
+
+import jakarta.annotation.PreDestroy;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.env.Environment;
+import org.springframework.mail.MailException;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.stereotype.Service;
+
+import java.util.Properties;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Envoi d'emails par SMTP, en arrière-plan : une panne du serveur de messagerie ne bloque jamais
+ * une requête et le temps de réponse ne révèle rien sur l'existence d'un compte.
+ * <ul>
+ *   <li>{@code MAIL_HOST}, {@code MAIL_PORT} (587), {@code MAIL_USERNAME}, {@code MAIL_PASSWORD},
+ *       {@code MAIL_FROM}, {@code MAIL_STARTTLS} (true) ;</li>
+ *   <li>{@code MAIL_LOG_ONLY=true} : développement uniquement, l'email (lien compris) est écrit dans
+ *       le journal au lieu d'être envoyé ;</li>
+ *   <li>ni l'un ni l'autre : service inactif ({@link #estActif()}).</li>
+ * </ul>
+ */
+@Slf4j
+@Service
+public class ServiceEmail {
+
+    private final JavaMailSender expediteur;
+    private final String adresseExpediteur;
+    private final boolean journalSeulement;
+    private final ThreadPoolExecutor file = new ThreadPoolExecutor(1, 2, 60, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(500),
+            (tache, executeur) -> log.error("File d'attente des emails pleine : envoi abandonné"));
+
+    public ServiceEmail(Environment environnement) {
+        String hote = environnement.getProperty("MAIL_HOST", "").trim();
+        String identifiant = environnement.getProperty("MAIL_USERNAME", "").trim();
+        this.adresseExpediteur = environnement.getProperty("MAIL_FROM", identifiant).trim();
+        this.journalSeulement = Boolean.parseBoolean(environnement.getProperty("MAIL_LOG_ONLY", "false").trim());
+        this.expediteur = hote.isEmpty() || journalSeulement ? null : creer(environnement, hote, identifiant);
+        if (journalSeulement) {
+            log.warn("MAIL_LOG_ONLY=true : les emails (liens compris) sont écrits dans le journal. Développement uniquement.");
+        } else if (expediteur == null) {
+            log.warn("MAIL_HOST absent : aucun email ne sera envoyé (mot de passe oublié indisponible).");
+        }
+    }
+
+    private static JavaMailSender creer(Environment environnement, String hote, String identifiant) {
+        JavaMailSenderImpl smtp = new JavaMailSenderImpl();
+        smtp.setHost(hote);
+        smtp.setPort(Integer.parseInt(environnement.getProperty("MAIL_PORT", "587").trim()));
+        boolean authentifie = !identifiant.isEmpty();
+        if (authentifie) {
+            smtp.setUsername(identifiant);
+            smtp.setPassword(environnement.getProperty("MAIL_PASSWORD", ""));
+        }
+        smtp.setDefaultEncoding("UTF-8");
+        Properties p = smtp.getJavaMailProperties();
+        boolean starttls = Boolean.parseBoolean(environnement.getProperty("MAIL_STARTTLS", "true").trim());
+        p.put("mail.smtp.auth", String.valueOf(authentifie));
+        p.put("mail.smtp.starttls.enable", String.valueOf(starttls));
+        // Jamais d'envoi du mot de passe SMTP en clair si le chiffrement est demandé.
+        p.put("mail.smtp.starttls.required", String.valueOf(starttls));
+        p.put("mail.smtp.connectiontimeout", "10000");
+        p.put("mail.smtp.timeout", "10000");
+        p.put("mail.smtp.writetimeout", "10000");
+        return smtp;
+    }
+
+    public boolean estActif() {
+        return expediteur != null || journalSeulement;
+    }
+
+    /** Exécute un traitement en arrière-plan (recherche de compte puis envoi). */
+    public void enArrierePlan(Runnable traitement) {
+        file.execute(() -> {
+            try {
+                traitement.run();
+            } catch (RuntimeException e) {
+                log.error("Traitement d'email en échec", e);
+            }
+        });
+    }
+
+    public void envoyer(String destinataire, String sujet, String texte) {
+        enArrierePlan(() -> envoyerMaintenant(destinataire, sujet, texte));
+    }
+
+    void envoyerMaintenant(String destinataire, String sujet, String texte) {
+        if (journalSeulement) {
+            log.info("[MAIL_LOG_ONLY] À {} — {}\n{}", destinataire, sujet, texte);
+            return;
+        }
+        if (expediteur == null) {
+            log.warn("Email « {} » non envoyé : messagerie non configurée", sujet);
+            return;
+        }
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(adresseExpediteur);
+        message.setTo(destinataire);
+        message.setSubject(sujet);
+        message.setText(texte);
+        try {
+            expediteur.send(message);
+            log.info("Email « {} » envoyé", sujet);
+        } catch (MailException e) {
+            log.error("Email « {} » non envoyé ({})", sujet, e.getClass().getSimpleName(), e);
+        }
+    }
+
+    @PreDestroy
+    void arreter() {
+        file.shutdown();
+    }
+}

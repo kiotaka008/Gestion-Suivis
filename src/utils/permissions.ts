@@ -1,3 +1,4 @@
+import { ROUTES } from '../constants/routes';
 import type { Role } from '../types/models';
 
 /**
@@ -19,6 +20,8 @@ const hierarchy: Record<Role, number> = {
   member: 0,
   manager: 1,
   admin: 2,
+  // L'équipe éditeur n'a aucun droit dans les organisations clientes.
+  super_admin: -1,
 };
 
 export function hasRole(userRole: Role | undefined, required: Role): boolean {
@@ -36,4 +39,9 @@ export function canManageProjects(role: Role | undefined): boolean {
 
 export function canDeleteProject(role: Role | undefined): boolean {
   return hasRole(role, 'admin');
+}
+
+/** Page d'accueil selon le rôle. */
+export function getHomeRoute(role: Role | undefined): string {
+  return role === 'super_admin' ? ROUTES.PLATFORM : ROUTES.DASHBOARD;
 }

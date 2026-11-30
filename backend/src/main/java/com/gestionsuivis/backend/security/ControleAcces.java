@@ -2,6 +2,7 @@ package com.gestionsuivis.backend.security;
 
 import com.gestionsuivis.backend.entity.Activite;
 import com.gestionsuivis.backend.entity.Projet;
+import com.gestionsuivis.backend.entity.StatutActivite;
 import com.gestionsuivis.backend.entity.Utilisateur;
 import com.gestionsuivis.backend.exception.AccesInterditException;
 import com.gestionsuivis.backend.repository.ActiviteRepository;
@@ -43,7 +44,8 @@ public class ControleAcces {
     public boolean peutVoirProjet(UtilisateurConnecte u, Projet projet) {
         return peutGererProjet(u, projet) || u.estManager()
                 || projets.existsByIdAndMembresUtilisateurId(projet.getId(), u.id())
-                || activites.existsByProjetIdAndResponsableId(projet.getId(), u.id());
+                || activites.existsByProjetIdAndResponsableIdAndStatutNot(projet.getId(), u.id(),
+                        StatutActivite.TERMINE);
     }
 
     public void verifierVoirProjet(UtilisateurConnecte u, Projet projet) {

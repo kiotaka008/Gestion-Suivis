@@ -10,6 +10,14 @@ import { Spinner } from './components/ui/Spinner';
 // Lazy loading des pages
 const LoginPage = lazy(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => import('./pages/RegisterPage').then(m => ({ default: m.RegisterPage })));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage').then(m => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage').then(m => ({ default: m.ResetPasswordPage })));
+const BillingPage = lazy(() => import('./pages/BillingPage').then(m => ({ default: m.BillingPage })));
+const PlatformDashboardPage = lazy(() => import('./pages/PlatformDashboardPage').then(m => ({ default: m.PlatformDashboardPage })));
+const OrganizationsPage = lazy(() => import('./pages/OrganizationsPage').then(m => ({ default: m.OrganizationsPage })));
+const SubscriptionsPage = lazy(() => import('./pages/SubscriptionsPage').then(m => ({ default: m.SubscriptionsPage })));
+const PlatformUsersPage = lazy(() => import('./pages/PlatformUsersPage').then(m => ({ default: m.PlatformUsersPage })));
+const PlatformSettingsPage = lazy(() => import('./pages/PlatformSettingsPage').then(m => ({ default: m.PlatformSettingsPage })));
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
 const ProjectsPage = lazy(() => import('./pages/ProjectsPage').then(m => ({ default: m.ProjectsPage })));
 const ProjectDetailPage = lazy(() => import('./pages/ProjectDetailPage').then(m => ({ default: m.ProjectDetailPage })));
@@ -37,20 +45,41 @@ function App() {
             <Routes>
               <Route path={ROUTES.LOGIN} element={<LoginPage />} />
               <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
+              <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
+              <Route path={ROUTES.RESET_PASSWORD} element={<ResetPasswordPage />} />
 
               {/* Pages réservées aux utilisateurs connectés (sinon redirection vers /login). */}
               <Route element={<ProtectedRoute />}>
                 <Route element={<DashboardLayout />}>
-                  <Route path={ROUTES.DASHBOARD} element={<DashboardPage />} />
-                  <Route path={ROUTES.PROJECTS} element={<ProjectsPage />} />
-                  <Route path={`${ROUTES.PROJECTS}/:id`} element={<ProjectDetailPage />} />
-                  <Route path={ROUTES.ACTIVITIES} element={<ActivitiesPage />} />
-                  <Route path={`${ROUTES.ACTIVITIES}/:id`} element={<ActivityDetailPage />} />
-                  <Route path={ROUTES.USERS} element={<UsersPage />} />
-                  <Route path={ROUTES.REPORTS} element={<ReportsPage />} />
-                  <Route path={ROUTES.NOTIFICATIONS} element={<NotificationsPage />} />
+                  {/* Profil et mot de passe : tous les rôles. */}
                   <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
-                  <Route path={ROUTES.AI_ASSISTANT} element={<AIAssistantPage />} />
+
+                  {/* Espace client. */}
+                  <Route element={<ProtectedRoute allowedRoles={['admin', 'manager', 'member']} />}>
+                    <Route path={ROUTES.DASHBOARD} element={<DashboardPage />} />
+                    <Route path={ROUTES.PROJECTS} element={<ProjectsPage />} />
+                    <Route path={`${ROUTES.PROJECTS}/:id`} element={<ProjectDetailPage />} />
+                    <Route path={ROUTES.ACTIVITIES} element={<ActivitiesPage />} />
+                    <Route path={`${ROUTES.ACTIVITIES}/:id`} element={<ActivityDetailPage />} />
+                    <Route path={ROUTES.NOTIFICATIONS} element={<NotificationsPage />} />
+                    <Route path={ROUTES.AI_ASSISTANT} element={<AIAssistantPage />} />
+                  </Route>
+                  <Route element={<ProtectedRoute allowedRoles={['admin', 'manager']} />}>
+                    <Route path={ROUTES.USERS} element={<UsersPage />} />
+                    <Route path={ROUTES.REPORTS} element={<ReportsPage />} />
+                  </Route>
+                  <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+                    <Route path={ROUTES.BILLING} element={<BillingPage />} />
+                  </Route>
+
+                  {/* Console éditeur. */}
+                  <Route element={<ProtectedRoute allowedRoles={['super_admin']} />}>
+                    <Route path={ROUTES.PLATFORM} element={<PlatformDashboardPage />} />
+                    <Route path={ROUTES.PLATFORM_ORGANIZATIONS} element={<OrganizationsPage />} />
+                    <Route path={ROUTES.PLATFORM_SUBSCRIPTIONS} element={<SubscriptionsPage />} />
+                    <Route path={ROUTES.PLATFORM_USERS} element={<PlatformUsersPage />} />
+                    <Route path={ROUTES.PLATFORM_SETTINGS} element={<PlatformSettingsPage />} />
+                  </Route>
                 </Route>
               </Route>
 

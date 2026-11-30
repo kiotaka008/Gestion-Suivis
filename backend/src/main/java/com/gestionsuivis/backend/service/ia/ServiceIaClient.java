@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
 
 /**
  * Client du service IA FastAPI du projet. Spring Boot est le seul composant
- * autorisé à l'appeler ; Gemini n'est jamais contacté directement.
+ * autorisé à l'appeler ; fournisseur IA n'est jamais contacté directement.
  * <p>
  * Endpoints utilisés :
  * <ul>

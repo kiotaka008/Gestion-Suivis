@@ -123,6 +123,33 @@ class ActiviteServiceTest {
     }
 
     @Test
+    void reouverture_remetLAvancementAZeroEtEffaceLaDateDAchevement() {
+        when(courant.obtenir()).thenReturn(Donnees.connecte(employe));
+        service.modifier(activite.getId(), new ModifierActiviteRequest(
+                null, null, StatutActivite.TERMINE, null, null, null, null, null));
+
+        ActiviteResponse reponse = service.modifier(activite.getId(), new ModifierActiviteRequest(
+                null, null, StatutActivite.A_FAIRE, null, null, null, null, null));
+
+        assertThat(reponse.progress()).isZero();
+        assertThat(reponse.completedAt()).isNull();
+    }
+
+    @Test
+    void effacement_dateEtResponsable_reserveAuGestionnaire() {
+        ModifierActiviteRequest requete = new ModifierActiviteRequest(null, null, null, null, null, null, null, null,
+                java.util.Set.of("dueDate", "assigneeId"));
+        when(courant.obtenir()).thenReturn(Donnees.connecte(employe));
+        assertThatThrownBy(() -> service.modifier(activite.getId(), requete)).isInstanceOf(AccesInterditException.class);
+
+        when(courant.obtenir()).thenReturn(Donnees.connecte(manager));
+        ActiviteResponse reponse = service.modifier(activite.getId(), requete);
+
+        assertThat(reponse.dueDate()).isNull();
+        assertThat(reponse.assigneeId()).isNull();
+    }
+
+    @Test
     void passageATermine_avancement100EtNotificationDuChef() {
         when(courant.obtenir()).thenReturn(Donnees.connecte(employe));
         when(activites.avancementMoyen(projet.getId())).thenReturn(100.0);
@@ -132,7 +159,7 @@ class ActiviteServiceTest {
 
         assertThat(reponse.status()).isEqualTo(StatutActivite.TERMINE);
         assertThat(reponse.progress()).isEqualTo(100);
-        assertThat(reponse.completedAt()).isEqualTo(activite.getDateModification());
+        assertThat(reponse.completedAt()).isEqualTo(MAINTENANT);
         assertThat(projet.getAvancement()).isEqualTo(100);
         verify(notifications).notifier(eq(manager), eq(employe.getId()), eq(TypeNotification.ACTIVITE),
                 eq("Activité terminée"), any());

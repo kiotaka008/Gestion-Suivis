@@ -29,7 +29,7 @@ import java.util.UUID;
 
 /**
  * Assistant IA côté backend. Le frontend appelle uniquement ces routes ; Spring
- * Boot appelle le service FastAPI (jamais Gemini directement).
+ * Boot appelle le service FastAPI (jamais fournisseur IA directement).
  */
 @RestController
 @RequestMapping("/api/ai")

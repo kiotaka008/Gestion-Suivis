@@ -201,6 +201,14 @@ public class GlobalExceptionHandler {
         return repondre(HttpStatus.BAD_REQUEST, ex.getMessage(), requete);
     }
 
+    // ---------------------------------------------------------------- 503
+
+    @ExceptionHandler(ServiceIndisponibleException.class)
+    public ResponseEntity<ErreurResponse> gererServiceIndisponible(ServiceIndisponibleException ex,
+                                                                   HttpServletRequest requete) {
+        return repondre(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), requete);
+    }
+
     // ---------------------------------------------------------------- 429
 
     /** Trop de tentatives de connexion échouées : 429 + Retry-After (secondes). */

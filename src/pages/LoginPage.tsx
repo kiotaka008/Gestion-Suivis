@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate, Link } from 'react-router-dom';
+import { Navigate, useLocation, Link } from 'react-router-dom';
 import { Mail, Lock, ArrowRight, Shield, Building2 } from 'lucide-react';
 import { Input } from '../components/ui/Input';
 import { Checkbox } from '../components/ui/Checkbox';
@@ -10,28 +10,13 @@ import { useAuth } from '../hooks/useAuth';
 import { ROUTES } from '../constants/routes';
 import { ApiError } from '../services/ApiError';
 import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
+import { BrandLogo } from '../components/brand/BrandLogo';
+import { APP_NAME } from '../constants/brand';
+import { getHomeRoute } from '../utils/permissions';
 import arriere from '../assets/arriere.png';
 
 interface LocationState {
   from?: { pathname: string };
-}
-
-function AppLogo() {
-  return (
-    <div className="flex items-center gap-2.5">
-      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600 shadow-lg shadow-indigo-500/30">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
-          <rect x="3" y="3" width="7" height="7" rx="1.5" />
-          <rect x="14" y="3" width="7" height="7" rx="1.5" />
-          <rect x="3" y="14" width="7" height="7" rx="1.5" />
-          <rect x="14" y="14" width="7" height="7" rx="1.5" />
-        </svg>
-      </div>
-      <span className="text-lg font-bold text-white">
-        E-<span className="text-indigo-300">prest</span>
-      </span>
-    </div>
-  );
 }
 
 function FeatureChip({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) {
@@ -49,14 +34,13 @@ function FeatureChip({ icon, title, subtitle }: { icon: React.ReactNode; title: 
 }
 
 export function LoginPage() {
-  const { login, loginWithGoogle, isAuthenticated, isLoading } = useAuth();
-  const navigate = useNavigate();
+  const { login, loginWithGoogle, isAuthenticated, isLoading, user } = useAuth();
   const location = useLocation();
   const state = location.state as LocationState | null;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [remember, setRemember] = useState(true);
+  const [remember, setRemember] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Affiché seulement si l'email existe dans plusieurs organisations (réponse 422 sur « organization »).
@@ -100,7 +84,7 @@ export function LoginPage() {
   }
 
   if (isAuthenticated) {
-    return <Navigate to={state?.from?.pathname ?? ROUTES.DASHBOARD} replace />;
+    return <Navigate to={state?.from?.pathname ?? getHomeRoute(user?.role)} replace />;
   }
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -114,8 +98,8 @@ export function LoginPage() {
       return;
     }
     try {
-      await login({ email: email.trim(), password, organization: organization.trim() || undefined });
-      navigate(state?.from?.pathname ?? ROUTES.DASHBOARD, { replace: true });
+      await login({ email: email.trim(), password, organization: organization.trim() || undefined, remember });
+      // La redirection suit la mise à jour de l'utilisateur (voir isAuthenticated ci-dessus).
     } catch (err) {
       gererErreur(err);
       setPassword('');
@@ -133,7 +117,7 @@ export function LoginPage() {
 
         <div className="relative z-10 flex h-full flex-col justify-between p-10">
           <div className="flex items-center gap-10">
-            <AppLogo />
+            <BrandLogo />
             <div className="hidden items-center gap-2 text-sm text-white/70 xl:flex">
               <span>Planifier</span>
               <span className="text-white/30">·</span>
@@ -187,7 +171,7 @@ export function LoginPage() {
           </div>
 
           <div className="text-xs text-white/50">
-            © {new Date().getFullYear()} E-prest Project Manager
+            © {new Date().getFullYear()} {APP_NAME}
           </div>
         </div>
       </div>
@@ -268,9 +252,9 @@ export function LoginPage() {
                   checked={remember}
                   onChange={(e) => setRemember(e.target.checked)}
                 />
-                <a href="/forgot-password" className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+                <Link to={ROUTES.FORGOT_PASSWORD} className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
                   Mot de passe oublié ?
-                </a>
+                </Link>
               </div>
 
               <button

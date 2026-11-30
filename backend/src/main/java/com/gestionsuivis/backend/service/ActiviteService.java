@@ -138,8 +138,11 @@ public class ActiviteService {
         }
         // Après les droits (403), avant toute écriture : rien n'est modifié sur un projet clos (409).
         verifierProjetOuvert(projetId);
-        ProjetService.verifierDates(requete.startDate() != null ? requete.startDate() : activite.getDateDebut(),
-                requete.dueDate() != null ? requete.dueDate() : activite.getDateEcheance());
+        LocalDate debut = requete.efface("startDate") ? null
+                : requete.startDate() != null ? requete.startDate() : activite.getDateDebut();
+        LocalDate echeance = requete.efface("dueDate") ? null
+                : requete.dueDate() != null ? requete.dueDate() : activite.getDateEcheance();
+        ProjetService.verifierDates(debut, echeance);
 
         // Champs réellement modifiés (noms seulement), pour l'historique.
         List<String> champs = new ArrayList<>();
@@ -150,11 +153,21 @@ public class ActiviteService {
             champs.add("description");
         }
         AuditService.siModifie(champs, "priority", activite.getPriorite(), requete.priority());
-        AuditService.siModifie(champs, "startDate", activite.getDateDebut(), requete.startDate());
-        AuditService.siModifie(champs, "dueDate", activite.getDateEcheance(), requete.dueDate());
+        if (!Objects.equals(activite.getDateDebut(), debut)) {
+            champs.add("startDate");
+        }
+        if (!Objects.equals(activite.getDateEcheance(), echeance)) {
+            champs.add("dueDate");
+        }
         AuditService.siModifie(champs, "progress", activite.getAvancement(), requete.progress());
         AuditService.siModifie(champs, "assigneeId",
                 activite.getResponsable() == null ? null : activite.getResponsable().getId(), requete.assigneeId());
+        if (requete.efface("assigneeId") && activite.getResponsable() != null) {
+            champs.add("assigneeId");
+        }
+        if (requete.efface("description") && activite.getDescription() != null) {
+            champs.add("description");
+        }
         AuditService.siModifie(champs, "status", activite.getStatut(), requete.status());
         boolean statutModifie = champs.contains("status");
 
@@ -167,21 +180,26 @@ public class ActiviteService {
         if (requete.priority() != null) {
             activite.setPriorite(requete.priority());
         }
-        if (requete.startDate() != null) {
-            activite.setDateDebut(requete.startDate());
-        }
-        if (requete.dueDate() != null) {
-            activite.setDateEcheance(requete.dueDate());
+        activite.setDateDebut(debut);
+        activite.setDateEcheance(echeance);
+        if (requete.efface("description")) {
+            activite.setDescription(null);
         }
         if (requete.progress() != null) {
             activite.setAvancement(requete.progress());
         }
-        if (requete.assigneeId() != null && (activite.getResponsable() == null
+        if (requete.efface("assigneeId")) {
+            activite.setResponsable(null);
+        } else if (requete.assigneeId() != null && (activite.getResponsable() == null
                 || !requete.assigneeId().equals(activite.getResponsable().getId()))) {
             affecter(activite, utilisateurActifPourChamp(requete.assigneeId()), u.id());
         }
         if (requete.status() != null && requete.status() != activite.getStatut()) {
             boolean termineeMaintenant = requete.status() == StatutActivite.TERMINE;
+            // Réouverture sans nouvel avancement : une activité rouverte n'est plus à 100 %.
+            if (activite.estTerminee() && requete.progress() == null) {
+                activite.setAvancement(0);
+            }
             appliquerStatut(activite, requete.status());
             if (termineeMaintenant) {
                 notifierFin(activite, u.id());
@@ -251,11 +269,14 @@ public class ActiviteService {
         return mapper.versDto(activite, LocalDate.now(horloge));
     }
 
-    /** Statut terminé : avancement à 100 %. */
-    private static void appliquerStatut(Activite activite, StatutActivite statut) {
+    /** Statut terminé : avancement à 100 % et date d'achèvement ; sinon la date est effacée. */
+    private void appliquerStatut(Activite activite, StatutActivite statut) {
         activite.setStatut(statut);
         if (statut == StatutActivite.TERMINE) {
             activite.setAvancement(100);
+            activite.setDateAchevement(horloge.instant());
+        } else {
+            activite.setDateAchevement(null);
         }
     }
 

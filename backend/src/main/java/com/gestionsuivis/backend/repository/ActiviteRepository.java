@@ -18,7 +18,7 @@ import java.util.UUID;
 
 public interface ActiviteRepository extends JpaRepository<Activite, UUID>, JpaSpecificationExecutor<Activite> {
 
-    boolean existsByProjetIdAndResponsableId(UUID projetId, UUID responsableId);
+    boolean existsByProjetIdAndResponsableIdAndStatutNot(UUID projetId, UUID responsableId, StatutActivite statut);
 
     List<Activite> findByProjetId(UUID projetId);
 

@@ -112,7 +112,7 @@ class ContratFrontendJsonTest {
 
     @Test
     void enumerations_correspondentAuxValeursDuFrontend() {
-        assertThat(List.of(Role.values()).stream().map(Role::json)).containsExactly("admin", "manager", "member");
+        assertThat(List.of(Role.values()).stream().map(Role::json)).containsExactly("super_admin", "admin", "manager", "member");
         assertThat(List.of(Priorite.values()).stream().map(Priorite::json)).containsExactly("low", "medium", "high", "urgent");
         assertThat(StatutProjet.depuisJson("on_hold")).isEqualTo(StatutProjet.EN_ATTENTE);
         assertThat(StatutProjet.depuisJson("completed")).isEqualTo(StatutProjet.TERMINE);

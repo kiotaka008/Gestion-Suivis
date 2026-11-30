@@ -10,8 +10,6 @@ import type { Activity, ActivityStatus, Priority, Project, User } from '../../ty
 import {
   aEteVide,
   champsModifies,
-  MESSAGE_DATE_NON_EFFACABLE,
-  MESSAGE_RESPONSABLE_NON_RETIRABLE,
   normaliser,
 } from '../../utils/modifications';
 
@@ -136,7 +134,7 @@ export function CreateActivityModal({
       { status: form.status, progress: form.progress },
       { progress: normaliser.nombre }
     );
-    let donnees: Partial<Activity> = {};
+    let donnees: Partial<Activity> & { clearFields?: string[] } = {};
     if (modifies.includes('status')) donnees = { ...donnees, status: form.status };
     if (modifies.includes('progress')) donnees = { ...donnees, progress: progression };
     return donnees;
@@ -153,7 +151,7 @@ export function CreateActivityModal({
       { title: normaliser.texte, description: normaliser.texte, progress: normaliser.nombre,
         startDate: normaliser.date, dueDate: normaliser.date }
     );
-    let donnees: Partial<Activity> = {};
+    let donnees: Partial<Activity> & { clearFields?: string[] } = {};
     if (modifies.includes('title')) donnees = { ...donnees, title: form.title.trim() };
     // Chaîne vide : le backend efface la description.
     if (modifies.includes('description')) donnees = { ...donnees, description: form.description.trim() };
@@ -195,20 +193,17 @@ export function CreateActivityModal({
       }
     }
 
-    let donnees: Partial<Activity> = {};
-    if (isEdit && !trackOnly) {
-      // D2 : date vidée ou responsable retiré, non pris en charge par le backend : on bloque explicitement.
-      if (aEteVide(reference.startDate, form.startDate) || aEteVide(reference.dueDate, form.dueDate)) {
-        setError(MESSAGE_DATE_NON_EFFACABLE);
-        return;
-      }
-      if (aEteVide(reference.assigneeId, form.assigneeId)) {
-        setError(MESSAGE_RESPONSABLE_NON_RETIRABLE);
-        return;
-      }
-    }
+    let donnees: Partial<Activity> & { clearFields?: string[] } = {};
     if (isEdit) {
       donnees = trackOnly ? donneesSuivi(progression) : donneesModifiees(progression);
+      if (!trackOnly) {
+        // Un champ vidé est nommé explicitement : une valeur absente signifie « inchangé ».
+        const vides = (['startDate', 'dueDate', 'assigneeId'] as const).filter((champ) =>
+          aEteVide(reference[champ], form[champ])
+        );
+        vides.forEach((champ) => delete donnees[champ]);
+        if (vides.length > 0) donnees.clearFields = vides;
+      }
       // D1 : rien n'a changé, aucune requête.
       if (Object.keys(donnees).length === 0) {
         handleClose();
@@ -397,9 +392,7 @@ export function CreateActivityModal({
                   onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}
                   disabled={verrouille}
                   options={[
-                    // Le backend ne permet pas de retirer un responsable : « non affectée » seulement à la création
-                    // ou tant qu'aucun responsable n'est défini.
-                    ...(!activity?.assigneeId ? [{ value: '', label: 'Non affectée' }] : []),
+                    { value: '', label: 'Non affectée' },
                     ...assignees
                       .filter((a) => a.isActive || a.id === activity?.assigneeId)
                       .map((a) => ({ value: a.id, label: a.name })),

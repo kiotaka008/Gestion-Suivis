@@ -1,9 +1,10 @@
-import { User, Bell, Shield, Sliders, Plug } from 'lucide-react';
+import { Building2, User, Bell, Shield, Sliders, Plug } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
-export type SettingsSection = 'profile' | 'notifications' | 'security' | 'preferences' | 'integrations';
+export type SettingsSection = 'organization' | 'profile' | 'notifications' | 'security' | 'preferences' | 'integrations';
 
 const SECTIONS: { id: SettingsSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'organization', label: 'Organisation', icon: Building2 },
   { id: 'profile', label: 'Profil', icon: User },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'security', label: 'Sécurité', icon: Shield },
@@ -14,15 +15,16 @@ const SECTIONS: { id: SettingsSection; label: string; icon: React.ComponentType<
 export interface SettingsNavProps {
   active: SettingsSection;
   onChange: (section: SettingsSection) => void;
+  sections?: SettingsSection[];
 }
 
-export function SettingsNav({ active, onChange }: SettingsNavProps) {
+export function SettingsNav({ active, onChange, sections }: SettingsNavProps) {
   return (
     <nav
       className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible"
       aria-label="Sections des paramètres"
     >
-      {SECTIONS.map((section) => (
+      {SECTIONS.filter((section) => !sections || sections.includes(section.id)).map((section) => (
         <button
           key={section.id}
           onClick={() => onChange(section.id)}

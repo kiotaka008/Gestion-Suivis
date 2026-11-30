@@ -1,4 +1,86 @@
-export type Role = 'admin' | 'manager' | 'member';
+/** super_admin : équipe éditeur du SaaS ; admin, manager, member : entreprise cliente. */
+export type Role = 'super_admin' | 'admin' | 'manager' | 'member';
+
+export type PlanId = 'starter' | 'pro' | 'enterprise';
+export type OrganizationStatus = 'active' | 'trial' | 'suspended';
+export type InvoiceStatus = 'paid' | 'pending' | 'failed';
+export type PlatformRole = 'super_admin' | 'support' | 'finance';
+
+/** Montants en euros (référence des tarifs), affichés en ariary. */
+export interface Organization {
+  id: string;
+  name: string;
+  slug: string;
+  plan: PlanId;
+  requestedPlan?: PlanId | null;
+  status: OrganizationStatus;
+  seats: number;
+  seatsUsed: number;
+  mrr: number;
+  activeProjects: number;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
+  country?: string | null;
+  contactEmail?: string | null;
+  website?: string | null;
+  createdAt: string;
+  renewalDate?: string | null;
+}
+
+export interface Invoice {
+  id: string;
+  number: string;
+  organizationId: string;
+  organizationName: string;
+  plan: PlanId;
+  amount: number;
+  status: InvoiceStatus;
+  issuedAt: string;
+  dueAt: string;
+  paidAt?: string | null;
+}
+
+export interface PlatformUser {
+  id: string;
+  name: string;
+  email: string;
+  role: PlatformRole;
+  isActive: boolean;
+  lastActiveAt?: string | null;
+}
+
+export interface PlatformStats {
+  organizations: number;
+  activeOrganizations: number;
+  trialOrganizations: number;
+  suspendedOrganizations: number;
+  activeUsers: number;
+  mrr: number;
+  collectedThisMonth: number;
+  pendingAmount: number;
+  revenue: { labels: string[]; data: number[] };
+  planDistribution: { id: PlanId; organizations: number; mrr: number; share: number }[];
+  recentOrganizations: Organization[];
+  alerts: { id: string; type: 'info' | 'warning' | 'danger'; title: string; description: string }[];
+  activity: { id: string; title: string; description: string; at: string | null }[];
+}
+
+export interface PlatformSettings {
+  name: string;
+  domain: string;
+  supportEmail: string;
+  trialDays: number;
+  currency: string;
+  selfSignup: boolean;
+  aiAssistant: boolean;
+  maintenance: boolean;
+}
+
+export interface NotificationPreferences {
+  project: boolean;
+  activity: boolean;
+  deadline: boolean;
+}
 
 export type ProjectStatus = 'active' | 'on_hold' | 'completed' | 'archived';
 export type ActivityStatus = 'todo' | 'in_progress' | 'done' | 'blocked';

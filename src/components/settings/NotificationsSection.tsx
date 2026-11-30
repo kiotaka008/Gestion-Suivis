@@ -1,74 +1,95 @@
-import { Bell, CalendarClock, CheckCircle2, FolderKanban, UserCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/Card';
 import { Alert } from '../ui/Alert';
-import { Badge } from '../ui/Badge';
+import { Spinner } from '../ui/Spinner';
+import { Switch } from '../ui/Switch';
+import { userService } from '../../services/userService';
+import { messageErreur } from '../../hooks/useChargement';
+import type { NotificationPreferences } from '../../types/models';
 
-/** Notifications réellement créées par le backend (NotificationService, EcheancesService). */
-const NOTIFICATIONS_ENVOYEES = [
+const PREFERENCES: { id: keyof NotificationPreferences; label: string; description: string }[] = [
   {
-    id: 'projet',
-    icon: FolderKanban,
-    label: 'Nouveau projet ou changement de chef de projet',
-    description: 'Le chef de projet est prévenu quand un projet lui est confié.',
+    id: 'project',
+    label: 'Projets',
+    description: 'Ajout à un projet, projet confié, changement de chef de projet.',
   },
   {
-    id: 'affectation',
-    icon: UserCheck,
-    label: "Affectation d'une activité",
-    description: "Le responsable est prévenu quand une activité lui est affectée.",
+    id: 'activity',
+    label: 'Activités',
+    description: 'Activité qui vous est affectée, activité terminée dans vos projets.',
   },
   {
-    id: 'terminee',
-    icon: CheckCircle2,
-    label: 'Activité terminée',
-    description: "Le chef de projet est prévenu quand une activité de son projet est terminée.",
-  },
-  {
-    id: 'echeance',
-    icon: CalendarClock,
+    id: 'deadline',
     label: "Rappels d'échéance",
-    description:
-      "Chaque matin, le responsable d'une activité est prévenu si son échéance est dépassée ou arrive dans les 2 jours.",
+    description: 'Chaque matin : échéances dans les 2 jours, et rappel hebdomadaire des activités en retard.',
   },
 ];
 
 export function NotificationsSection() {
+  const [preferences, setPreferences] = useState<NotificationPreferences | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [enCours, setEnCours] = useState(false);
+
+  useEffect(() => {
+    let annule = false;
+    userService
+      .notificationPreferences()
+      .then((p) => {
+        if (!annule) setPreferences(p);
+      })
+      .catch((err) => {
+        if (!annule) setError(messageErreur(err, 'Chargement impossible.'));
+      });
+    return () => {
+      annule = true;
+    };
+  }, []);
+
+  const changer = async (id: keyof NotificationPreferences, actif: boolean) => {
+    setError(null);
+    setEnCours(true);
+    try {
+      setPreferences(await userService.updateNotificationPreferences({ [id]: actif }));
+    } catch (err) {
+      setError(messageErreur(err, 'Enregistrement impossible.'));
+    } finally {
+      setEnCours(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-semibold text-foreground">Notifications</h2>
         <p className="text-sm text-muted-foreground">
-          Notifications envoyées par l'application dans votre centre de notifications.
+          Choisissez les notifications à recevoir dans votre centre de notifications.
         </p>
       </div>
 
-      <Alert variant="info">
-        Le choix des notifications à recevoir n'est pas encore disponible : il nécessite d'enregistrer vos
-        préférences sur le serveur. En attendant, toutes les notifications ci-dessous sont actives, et
-        aucune notification n'est envoyée par email.
-      </Alert>
+      {error && <Alert variant="danger">{error}</Alert>}
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Bell className="h-5 w-5" />
-            Notifications envoyées
-          </CardTitle>
-          <CardDescription>Elles apparaissent dans la page Notifications et sur la cloche de l'en-tête.</CardDescription>
+          <CardTitle>Notifications reçues</CardTitle>
+          <CardDescription>Le choix est enregistré immédiatement.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {NOTIFICATIONS_ENVOYEES.map((n) => (
-            <div key={n.id} className="flex items-start justify-between gap-4 rounded-lg border border-border p-4">
-              <div className="flex min-w-0 items-start gap-3">
-                <n.icon className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
+          {!preferences && !error && <Spinner />}
+          {preferences &&
+            PREFERENCES.map((p) => (
+              <div key={p.id} className="flex items-start justify-between gap-4 rounded-lg border border-border p-4">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground">{n.label}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{n.description}</p>
+                  <p className="text-sm font-medium text-foreground">{p.label}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{p.description}</p>
                 </div>
+                <Switch
+                  aria-label={p.label}
+                  checked={preferences[p.id]}
+                  disabled={enCours}
+                  onChange={(e) => void changer(p.id, e.target.checked)}
+                />
               </div>
-              <Badge variant="success">Active</Badge>
-            </div>
-          ))}
+            ))}
         </CardContent>
       </Card>
     </div>

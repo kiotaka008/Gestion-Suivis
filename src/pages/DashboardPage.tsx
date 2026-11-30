@@ -11,13 +11,20 @@ import { RecentActivities } from '../components/dashboard/RecentActivities';
 import { UpcomingDeadlines } from '../components/dashboard/UpcomingDeadlines';
 import { ProjectsTable } from '../components/dashboard/ProjectsTable';
 import { DashboardSkeleton } from '../components/dashboard/DashboardSkeleton';
+import { MemberDashboardPage } from './MemberDashboardPage';
 import { useAuth } from '../hooks/useAuth';
 import { reportService } from '../services/reportService';
 import { projectService } from '../services/projectService';
 import { ApiError } from '../services/ApiError';
 import type { DashboardStats, Project } from '../types/models';
 
+/** Accueil : « Mon espace » pour un membre, statistiques pour un responsable ou un administrateur. */
 export function DashboardPage() {
+  const { user } = useAuth();
+  return user?.role === 'member' ? <MemberDashboardPage /> : <StatsDashboard />;
+}
+
+function StatsDashboard() {
   const { user } = useAuth();
   const firstName = user?.name?.split(' ')[0] ?? 'vous';
 

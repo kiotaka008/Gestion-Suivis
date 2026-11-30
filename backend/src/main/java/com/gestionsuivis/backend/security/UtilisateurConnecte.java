@@ -15,6 +15,10 @@ import java.util.UUID;
  */
 public record UtilisateurConnecte(UUID id, String email, Role role, UUID organisationId) {
 
+    public boolean estSuperAdmin() {
+        return role == Role.SUPER_ADMIN;
+    }
+
     public boolean estAdmin() {
         return role == Role.ADMIN;
     }

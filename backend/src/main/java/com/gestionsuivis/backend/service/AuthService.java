@@ -8,6 +8,7 @@ import com.gestionsuivis.backend.dto.auth.InscriptionRequest;
 import com.gestionsuivis.backend.dto.utilisateur.UtilisateurResponse;
 import com.gestionsuivis.backend.entity.Organisation;
 import com.gestionsuivis.backend.entity.Role;
+import com.gestionsuivis.backend.entity.StatutOrganisation;
 import com.gestionsuivis.backend.entity.Utilisateur;
 import com.gestionsuivis.backend.exception.AccesInterditException;
 import com.gestionsuivis.backend.exception.ConflitMetierException;
@@ -18,6 +19,7 @@ import com.gestionsuivis.backend.exception.RessourceIntrouvableException;
 import com.gestionsuivis.backend.mapper.UtilisateurMapper;
 import com.gestionsuivis.backend.repository.OrganisationRepository;
 import com.gestionsuivis.backend.repository.UtilisateurRepository;
+import com.gestionsuivis.backend.security.ContexteOrganisation;
 import com.gestionsuivis.backend.security.JwtService;
 import com.gestionsuivis.backend.security.SecuriteProperties;
 import com.gestionsuivis.backend.security.UtilisateurCourant;
@@ -101,7 +103,8 @@ public class AuthService {
             throw new RequeteInvalideException("organization",
                     "Ce compte existe dans plusieurs organisations : précisez l'organisation.");
         }
-        return finaliserConnexion(valides.getFirst(), "login", MessagesErreur.IDENTIFIANTS_INVALIDES);
+        return finaliserConnexion(valides.getFirst(), "login", MessagesErreur.IDENTIFIANTS_INVALIDES,
+                requete.longue());
     }
 
     /**
@@ -128,13 +131,14 @@ public class AuthService {
                     "Ce compte existe dans plusieurs organisations : précisez l'organisation.");
         }
         if (actifs.size() == 1) {
-            return finaliserConnexion(actifs.getFirst(), "login.google", AUCUN_COMPTE_GOOGLE_ACTIF);
+            return finaliserConnexion(actifs.getFirst(), "login.google", AUCUN_COMPTE_GOOGLE_ACTIF, false);
         }
-        if (!comptes.isEmpty() || !securite.inscriptionOuverte() || candidates.size() != 1) {
+        if (!comptes.isEmpty() || !securite.inscriptionOuverte() || clientes(candidates).size() != 1) {
             log.info("Connexion Google refusée : aucun compte actif pour cet email");
             throw new IdentifiantsInvalidesException(AUCUN_COMPTE_GOOGLE_ACTIF);
         }
-        Utilisateur cree = executeur.ecrire(candidates.getFirst(), () -> {
+        Utilisateur cree = executeur.ecrire(clientes(candidates).getFirst(), () -> {
+            verifierSieges();
             Utilisateur nouveau = new Utilisateur();
             nouveau.setNom(identite.nom().trim());
             nouveau.setEmail(email);
@@ -147,7 +151,7 @@ public class AuthService {
             return utilisateurs.saveAndFlush(nouveau);
         });
         log.info("Compte {} créé à la première connexion Google", cree.getId());
-        return finaliserConnexion(cree, "login.google", AUCUN_COMPTE_GOOGLE_ACTIF);
+        return finaliserConnexion(cree, "login.google", AUCUN_COMPTE_GOOGLE_ACTIF, false);
     }
 
     /**
@@ -159,7 +163,12 @@ public class AuthService {
      * Un compte désactivé entre-temps (0 ligne mise à jour) est refusé avec {@code messageRefus},
      * le message habituel d'un compte désactivé pour ce mode de connexion.
      */
-    private ResultatConnexion finaliserConnexion(Utilisateur compte, String action, String messageRefus) {
+    private ResultatConnexion finaliserConnexion(Utilisateur compte, String action, String messageRefus,
+                                                 boolean longue) {
+        // Vérifié après le mot de passe : l'information n'est donnée qu'au titulaire du compte.
+        if (organisations.existsByIdAndStatut(compte.getOrganisationId(), StatutOrganisation.SUSPENDUE)) {
+            throw new AccesInterditException("Votre organisation est suspendue. Contactez le support.");
+        }
         Utilisateur utilisateur = executeur.ecrire(compte.getOrganisationId(), () -> {
             if (utilisateurs.enregistrerConnexion(compte.getId(), horloge.instant()) == 0) {
                 log.info("Connexion refusée : compte désactivé ou supprimé pendant la connexion");
@@ -172,7 +181,8 @@ public class AuthService {
             return connecte;
         });
         log.info("Connexion réussie de l'utilisateur {}", utilisateur.getId());
-        return new ResultatConnexion(mapper.versDto(utilisateur), jwtService.generer(utilisateur));
+        return new ResultatConnexion(mapper.versDto(utilisateur), longue
+                ? jwtService.generer(utilisateur, JwtService.DUREE_LONGUE) : jwtService.generer(utilisateur));
     }
 
     @Transactional(readOnly = true)
@@ -180,8 +190,9 @@ public class AuthService {
         return mapper.versDto(charger(utilisateurCourant.obtenir().id()));
     }
 
+    /** Ferme les autres sessions et renvoie un nouveau jeton pour la session courante. */
     @Transactional
-    public void changerMotDePasse(ChangerMotDePasseRequest requete) {
+    public String changerMotDePasse(ChangerMotDePasseRequest requete) {
         Utilisateur utilisateur = charger(utilisateurCourant.obtenir().id());
         if (!encodeur.matches(requete.currentPassword(), utilisateur.getMotDePasseHash())) {
             throw new RequeteInvalideException("currentPassword", "Le mot de passe actuel est incorrect.");
@@ -191,8 +202,10 @@ public class AuthService {
                     "Le nouveau mot de passe doit être différent de l'actuel.");
         }
         utilisateur.setMotDePasseHash(encodeur.encode(requete.newPassword()));
+        utilisateur.setVersionJeton(utilisateur.getVersionJeton() + 1);
         audit.journaliser(utilisateur.getId(), "password_changed", AuditService.UTILISATEUR, utilisateur.getId());
         log.info("Mot de passe modifié pour l'utilisateur {}", utilisateur.getId());
+        return jwtService.generer(utilisateur);
     }
 
     public UtilisateurResponse inscrire(InscriptionRequest requete) {
@@ -200,7 +213,7 @@ public class AuthService {
             throw new AccesInterditException("L'inscription libre est désactivée. Contactez un administrateur.");
         }
         boolean organisationIndiquee = requete.organization() != null && !requete.organization().isBlank();
-        List<UUID> candidates = organisationsCandidates(requete.organization());
+        List<UUID> candidates = clientes(organisationsCandidates(requete.organization()));
         if (candidates.size() != 1) {
             String message;
             if (!candidates.isEmpty()) {
@@ -217,6 +230,7 @@ public class AuthService {
             if (utilisateurs.existsByEmailIgnoreCase(email)) {
                 throw new ConflitMetierException("Cet email est déjà utilisé.");
             }
+            verifierSieges();
             Utilisateur utilisateur = new Utilisateur();
             utilisateur.setNom(requete.name().trim());
             utilisateur.setEmail(email);
@@ -234,6 +248,17 @@ public class AuthService {
                     .orElseGet(List::of);
         }
         return organisations.findAll().stream().map(Organisation::getId).toList();
+    }
+
+    /** Sans l'organisation de l'éditeur, qu'on ne rejoint que sur invitation. */
+    private List<UUID> clientes(List<UUID> candidates) {
+        UUID editeur = organisations.findByPlateformeTrue().map(Organisation::getId).orElse(null);
+        return candidates.stream().filter(id -> !id.equals(editeur)).toList();
+    }
+
+    private void verifierSieges() {
+        ContexteOrganisation.courante().flatMap(organisations::verrouiller)
+                .ifPresent(o -> UtilisateurService.verifierSieges(o, utilisateurs.countByActifTrue()));
     }
 
     private Utilisateur charger(UUID id) {

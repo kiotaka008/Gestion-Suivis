@@ -1,7 +1,7 @@
 # API backend Gestion-Suivis
 
-Architecture : **React → Spring Boot → FastAPI → Gemini**. Le frontend n'appelle que
-cette API ; Spring Boot est le seul à appeler le service IA, et n'appelle jamais Gemini.
+Architecture : **React → Spring Boot → FastAPI → fournisseur IA (Groq)**. Le frontend n'appelle que
+cette API ; Spring Boot est le seul à appeler le service IA, et n'appelle jamais le fournisseur IA.
 
 ## 1. Démarrage et configuration
 
@@ -32,7 +32,7 @@ Base de données : schéma officiel PostgreSQL 15+ (branche `develop`, dossier
 ne modifie aucune table (`ddl-auto=validate`).
 
 Sur une base **vide** (aucune organisation), le backend crée au démarrage l'organisation
-`gestion-suivis` et le compte `admin@gestion-suivis.com` / `Admin@2026` (rôle ADMIN, à changer
+`gestion-suivis` et le compte `admin@gestion-suivis.com` avec le mot de passe de `INITIAL_ADMIN_PASSWORD`, ou généré et affiché une fois dans le journal (rôle ADMIN, à changer
 immédiatement). Avec le jeu de données de développement, utiliser ses comptes
 (`rickael@company.com` / `password123`, etc.).
 
@@ -202,7 +202,7 @@ et ne refait jamais un appel en échec.
 ```bash
 # Connexion (enregistre le cookie)
 curl -i -c cookies.txt -H "Content-Type: application/json" \
-     -d '{"email":"admin@gestion-suivis.com","password":"Admin@2026"}' \
+     -d '{"email":"admin@gestion-suivis.com","password":"MOT_DE_PASSE"}' \
      http://localhost:3000/api/auth/login
 
 # Lecture avec le cookie
@@ -241,3 +241,31 @@ curl -H "Authorization: Bearer <jeton>" http://localhost:3000/api/suivi/taches-n
 
 L'email Google doit correspondre à un compte actif. Sans compte, la connexion est refusée,
 sauf si `AUTH_REGISTRATION_ENABLED=true` : un compte `member` est alors créé.
+
+## Compte, organisation et console éditeur
+
+### Compte (public) — `/api/auth`
+| Méthode | URL | Corps | Réponse |
+|---|---|---|---|
+| GET | `/config` | — | `{ registrationEnabled, companySignupEnabled, passwordResetEnabled }` |
+| POST | `/forgot-password` | `{ email }` | 202 que le compte existe ou non ; 429 (3 par heure et par email) ; 503 si SMTP absent |
+| POST | `/reset-password` | `{ token, newPassword }` | 204 ; 422 lien invalide, expiré (30 min) ou déjà utilisé. Ferme toutes les sessions |
+| POST | `/register-company` | `{ company, name, email, password }` | 201 `{ organization, organizationName }` ; 403 si fermé |
+
+`POST /login` accepte `remember: true` (session de 14 jours). `POST /change-password` ferme les autres sessions.
+`GET/PATCH /api/users/me/notification-preferences` : `{ project, activity, deadline }`.
+`PATCH /api/projects/{id}` et `/api/activities/{id}` acceptent `clearFields: ["dueDate", ...]` pour vider un champ.
+
+### Organisation — `/api/organization` (admin)
+`GET`, `PATCH` (`name`, `contactEmail`, `country`, `website`), `POST /plan` (`{ plan }` : demande à valider par
+l'éditeur), `GET /invoices`, `POST /delete` (`{ password }`).
+
+### Console éditeur — `/api/platform` (super_admin)
+| Route | Équipe |
+|---|---|
+| `GET /stats`, `/organizations`, `/invoices`, `/team`, `/settings` | tous |
+| `PATCH /invoices/{id}` `{ status }` | super_admin, finance |
+| `POST /organizations`, `PATCH`/`DELETE /organizations/{id}`, `POST /team`, `POST /team/{id}/activate` et `/deactivate`, `PATCH /settings` | super_admin |
+
+La console ne lit que des totaux et le contact de chaque organisation. Organisation suspendue : 403 ;
+maintenance : 503 ; sièges épuisés : 409. Montants en euros.

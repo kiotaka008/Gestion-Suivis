@@ -18,9 +18,13 @@ export function Header({ onMenuClick }: HeaderProps) {
   const location = useLocation();
   const { user, logout } = useAuth();
 
+  // L'équipe éditeur n'a ni projets ni notifications : recherche et cloche masquées.
+  const estEditeur = user?.role === 'super_admin';
+
   // Nombre de notifications non lues, rafraîchi à chaque changement de page.
   const [unreadCount, setUnreadCount] = useState(0);
   useEffect(() => {
+    if (estEditeur) return;
     let annule = false;
     notificationService
       .unreadCount()
@@ -33,7 +37,7 @@ export function Header({ onMenuClick }: HeaderProps) {
     return () => {
       annule = true;
     };
-  }, [location.pathname]);
+  }, [location.pathname, estEditeur]);
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border bg-surface/95 px-4 backdrop-blur lg:px-6">
@@ -45,11 +49,12 @@ export function Header({ onMenuClick }: HeaderProps) {
         <Menu className="h-5 w-5" />
       </button>
 
-      <GlobalSearch />
+      {!estEditeur && <GlobalSearch />}
 
       <div className="ml-auto flex items-center gap-2">
         <ThemeToggle />
 
+        {!estEditeur && (
         <button
           onClick={() => navigate(ROUTES.NOTIFICATIONS)}
           className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -62,11 +67,12 @@ export function Header({ onMenuClick }: HeaderProps) {
             </span>
           )}
         </button>
+        )}
 
         <Dropdown
           trigger={
             <button className="flex items-center gap-3 rounded-md p-1 hover:bg-muted">
-              <Avatar name={user?.name ?? 'Utilisateur'} size="sm" />
+              <Avatar name={user?.name ?? 'Utilisateur'} src={user?.avatarUrl ?? undefined} size="sm" />
             </button>
           }
           items={[

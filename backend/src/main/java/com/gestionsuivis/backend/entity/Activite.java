@@ -74,6 +74,10 @@ public class Activite {
     @Column(name = "due_date")
     private LocalDate dateEcheance;
 
+    /** Date réelle d'achèvement ; {@code null} tant que l'activité n'est pas terminée. */
+    @Column(name = "completed_at")
+    private Instant dateAchevement;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant dateCreation;
@@ -92,10 +96,13 @@ public class Activite {
     }
 
     /**
-     * Date de fin approximative : le schéma ne conserve pas de date d'achèvement,
-     * la dernière modification d'une activité terminée en tient lieu.
+     * Date d'achèvement ; à défaut (donnée antérieure à la colonne {@code completed_at}),
+     * la dernière modification d'une activité terminée.
      */
     public Instant dateFin() {
-        return estTerminee() ? dateModification : null;
+        if (!estTerminee()) {
+            return null;
+        }
+        return dateAchevement != null ? dateAchevement : dateModification;
     }
 }

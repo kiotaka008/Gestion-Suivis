@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, Link } from 'react-router-dom';
 import { Mail, Lock, User as UserIcon, ArrowRight, Shield, Building2 } from 'lucide-react';
 import { Input } from '../components/ui/Input';
@@ -10,26 +10,11 @@ import { useAuth } from '../hooks/useAuth';
 import { ROUTES } from '../constants/routes';
 import { ApiError } from '../services/ApiError';
 import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
-import { authService } from '../services/authService';
+import { authService, type AuthConfig } from '../services/authService';
+import { BrandLogo } from '../components/brand/BrandLogo';
+import { APP_NAME } from '../constants/brand';
+import { getHomeRoute } from '../utils/permissions';
 import arriere from '../assets/arriere.png';
-
-function AppLogo() {
-  return (
-    <div className="flex items-center gap-2.5">
-      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600 shadow-lg shadow-indigo-500/30">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
-          <rect x="3" y="3" width="7" height="7" rx="1.5" />
-          <rect x="14" y="3" width="7" height="7" rx="1.5" />
-          <rect x="3" y="14" width="7" height="7" rx="1.5" />
-          <rect x="14" y="14" width="7" height="7" rx="1.5" />
-        </svg>
-      </div>
-      <span className="text-lg font-bold text-white">
-        E-<span className="text-indigo-300">prest</span>
-      </span>
-    </div>
-  );
-}
 
 function FeatureChip({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) {
   return (
@@ -46,7 +31,7 @@ function FeatureChip({ icon, title, subtitle }: { icon: React.ReactNode; title: 
 }
 
 export function RegisterPage() {
-  const { isAuthenticated, isLoading, login, loginWithGoogle } = useAuth();
+  const { isAuthenticated, isLoading, login, loginWithGoogle, user } = useAuth();
   const navigate = useNavigate();
 
   const [name, setName] = useState('');
@@ -57,6 +42,28 @@ export function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   // Identifiant (slug) de l'organisation à rejoindre, fourni par celle-ci (ex. demo-corp).
   const [organization, setOrganization] = useState('');
+
+  // Créer l'espace de son entreprise, ou rejoindre une organisation existante, selon ce qui est ouvert.
+  const [company, setCompany] = useState('');
+  const [mode, setMode] = useState<'create' | 'join'>('create');
+  const [config, setConfig] = useState<AuthConfig | null>(null);
+  useEffect(() => {
+    let annule = false;
+    authService
+      .config()
+      .then((c) => {
+        if (annule) return;
+        setConfig(c);
+        if (!c.companySignupEnabled && c.registrationEnabled) setMode('join');
+      })
+      .catch(() => {
+        if (!annule) setError('Connexion au serveur impossible. Vérifiez que le backend est démarré.');
+      });
+    return () => {
+      annule = true;
+    };
+  }, []);
+  const ferme = !!config && !config.companySignupEnabled && !config.registrationEnabled;
 
   const gererErreur = (err: unknown) => {
     setError(err instanceof ApiError ? err.message : 'Une erreur est survenue.');
@@ -82,7 +89,7 @@ export function RegisterPage() {
   }
 
   if (isAuthenticated) {
-    return <Navigate to={ROUTES.DASHBOARD} replace />;
+    return <Navigate to={getHomeRoute(user?.role)} replace />;
   }
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -96,19 +103,33 @@ export function RegisterPage() {
       setError('Le mot de passe doit contenir au moins 8 caractères.');
       return;
     }
-    if (!organization.trim()) {
+    if (mode === 'create' && !company.trim()) {
+      setError("Indiquez le nom de l'entreprise.");
+      return;
+    }
+    if (mode === 'join' && !organization.trim()) {
       setError("Indiquez l'organisation à rejoindre.");
       return;
     }
     setIsSubmitting(true);
-    const identifiants = {
+    let identifiants = {
       email: email.trim(),
       password,
       organization: organization.trim() || undefined,
     };
     let inscrit = false;
     try {
-      await authService.register({ name: name.trim(), ...identifiants });
+      if (mode === 'create') {
+        const cree = await authService.registerCompany({
+          company: company.trim(),
+          name: name.trim(),
+          email: email.trim(),
+          password,
+        });
+        identifiants = { ...identifiants, organization: cree.organization };
+      } else {
+        await authService.register({ name: name.trim(), ...identifiants });
+      }
       inscrit = true;
       // Compte créé : connexion directe avec les mêmes identifiants.
       await login(identifiants);
@@ -133,7 +154,7 @@ export function RegisterPage() {
 
         <div className="relative z-10 flex h-full flex-col justify-between p-10">
           <div className="flex items-center gap-10">
-            <AppLogo />
+            <BrandLogo />
             <div className="hidden items-center gap-2 text-sm text-white/70 xl:flex">
               <span>Planifier</span>
               <span className="text-white/30">·</span>
@@ -145,11 +166,11 @@ export function RegisterPage() {
 
           <div className="max-w-xl">
             <h1 className="text-5xl font-bold leading-[1.1] tracking-tight text-white xl:text-6xl">
-              Rejoignez des milliers<br />
-              d'équipes <span className="bg-gradient-to-r from-indigo-400 to-blue-400 bg-clip-text text-transparent">organisées</span>.
+              Lancez votre espace<br />
+              <span className="bg-gradient-to-r from-indigo-400 to-blue-400 bg-clip-text text-transparent">entreprise</span>.
             </h1>
             <p className="mt-5 max-w-md text-base leading-relaxed text-white/70">
-              Créez votre compte gratuitement et commencez à organiser votre travail en quelques secondes.
+              Créez votre organisation, invitez vos équipes et pilotez tous vos projets.
             </p>
 
             <div className="mt-10 flex flex-wrap gap-8">
@@ -159,8 +180,8 @@ export function RegisterPage() {
                     <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z" />
                   </svg>
                 }
-                title="Gratuit"
-                subtitle="pour toujours"
+                title="Essai"
+                subtitle="gratuit"
               />
               <FeatureChip
                 icon={
@@ -171,8 +192,8 @@ export function RegisterPage() {
                     <path d="M22 21v-1a4 4 0 0 0-3-3.87" />
                   </svg>
                 }
-                title="Équipes"
-                subtitle="illimitées"
+                title="Une équipe"
+                subtitle="soudée"
               />
               <FeatureChip
                 icon={
@@ -180,14 +201,14 @@ export function RegisterPage() {
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                   </svg>
                 }
-                title="Données"
-                subtitle="sécurisées"
+                title="Accès"
+                subtitle="par rôle"
               />
             </div>
           </div>
 
           <div className="text-xs text-white/50">
-            © {new Date().getFullYear()} E-prest Project Manager
+            © {new Date().getFullYear()} {APP_NAME}
           </div>
         </div>
       </div>
@@ -217,6 +238,32 @@ export function RegisterPage() {
               <Alert variant="danger" className="mt-4">
                 {error}
               </Alert>
+            )}
+
+            {ferme && (
+              <Alert variant="warning" className="mt-4">
+                L'inscription est fermée. Demandez un accès à l'administrateur de votre organisation.
+              </Alert>
+            )}
+
+            {config?.companySignupEnabled && config.registrationEnabled && (
+              <div className="mt-5 grid grid-cols-2 gap-2" role="group" aria-label="Type d'inscription">
+                {(['create', 'join'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={mode === m}
+                    onClick={() => setMode(m)}
+                    className={
+                      mode === m
+                        ? 'rounded-lg border border-indigo-500 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
+                        : 'rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-400'
+                    }
+                  >
+                    {m === 'create' ? 'Créer mon entreprise' : 'Rejoindre une équipe'}
+                  </button>
+                ))}
+              </div>
             )}
 
             <form onSubmit={onSubmit} className="mt-6 space-y-5" noValidate>
@@ -256,18 +303,33 @@ export function RegisterPage() {
                 required
               />
 
-              <Input
-                label="Organisation"
-                name="organization"
-                placeholder="ex. demo-corp"
-                leftIcon={<Building2 className="h-4 w-4" />}
-                value={organization}
-                onChange={(e) => setOrganization(e.target.value)}
-                required
-              />
-              <p className="-mt-3 text-xs text-slate-500 dark:text-slate-400">
-                Identifiant de l'organisation que vous rejoignez (communiqué par votre équipe).
-              </p>
+              {mode === 'create' ? (
+                <Input
+                  label="Entreprise"
+                  name="company"
+                  autoComplete="organization"
+                  placeholder="ex. Nova Industries"
+                  leftIcon={<Building2 className="h-4 w-4" />}
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                  required
+                />
+              ) : (
+                <>
+                  <Input
+                    label="Organisation"
+                    name="organization"
+                    placeholder="ex. demo-corp"
+                    leftIcon={<Building2 className="h-4 w-4" />}
+                    value={organization}
+                    onChange={(e) => setOrganization(e.target.value)}
+                    required
+                  />
+                  <p className="-mt-3 text-xs text-slate-500 dark:text-slate-400">
+                    Identifiant de l'organisation que vous rejoignez (communiqué par votre équipe).
+                  </p>
+                </>
+              )}
 
               <Checkbox
                 label="J'accepte les conditions d'utilisation"
@@ -277,7 +339,7 @@ export function RegisterPage() {
 
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || ferme}
                 className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-blue-600 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:from-indigo-600 hover:to-blue-700 disabled:opacity-60"
               >
                 {isSubmitting ? (
@@ -308,7 +370,7 @@ export function RegisterPage() {
 
             <div className="mt-5 flex items-start justify-center gap-2 text-center text-xs text-slate-400">
               <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>Vos données sont chiffrées et sécurisées.</span>
+              <span>Chaque organisation n'accède qu'à ses propres données.</span>
             </div>
           </div>
         </div>

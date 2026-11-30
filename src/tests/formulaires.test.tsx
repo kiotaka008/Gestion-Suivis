@@ -195,7 +195,7 @@ describe('CreateActivityModal', () => {
     expect(onCreate).toHaveBeenCalledWith({ description: '' });
   });
 
-  it('F1 / D2 : date vidée → message explicite, aucune requête ; date changée → envoyée seule', async () => {
+  it('date vidée → effacée par clearFields ; date changée → envoyée seule', async () => {
     const user = userEvent.setup();
     const onCreate = vi.fn();
     render(
@@ -206,8 +206,7 @@ describe('CreateActivityModal', () => {
     const debut = screen.getByLabelText('Date de début');
     await user.clear(debut);
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(onCreate).not.toHaveBeenCalled();
-    expect(screen.getByText("L'effacement d'une date n'est pas encore pris en charge.")).toBeInTheDocument();
+    expect(onCreate).toHaveBeenCalledWith({ clearFields: ['startDate'] });
 
     await user.type(debut, '2026-03-01');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
@@ -302,7 +301,7 @@ describe('CreateProjectModal', () => {
     expect(onCreate).toHaveBeenCalledWith({ description: '' });
   });
 
-  it('D2 : date vidée → message explicite et aucune requête ; date changée → envoyée seule', async () => {
+  it('date vidée → effacée par clearFields ; date changée → envoyée seule', async () => {
     const user = userEvent.setup();
     const onCreate = vi.fn();
     render(
@@ -312,8 +311,7 @@ describe('CreateProjectModal', () => {
     const echeance = screen.getByLabelText('Échéance');
     await user.clear(echeance);
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(onCreate).not.toHaveBeenCalled();
-    expect(screen.getByText("L'effacement d'une date n'est pas encore pris en charge.")).toBeInTheDocument();
+    expect(onCreate).toHaveBeenCalledWith({ clearFields: ['dueDate'] });
 
     await user.type(echeance, '2027-01-15');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));

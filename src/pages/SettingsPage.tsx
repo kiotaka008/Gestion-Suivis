@@ -7,9 +7,18 @@ import { NotificationsSection } from '../components/settings/NotificationsSectio
 import { SecuritySection } from '../components/settings/SecuritySection';
 import { PreferencesSection } from '../components/settings/PreferencesSection';
 import { IntegrationsSection } from '../components/settings/IntegrationsSection';
+import { OrganizationSection } from '../components/settings/OrganizationSection';
+import { useAuth } from '../hooks/useAuth';
 import { Skeleton } from '../components/ui/Skeleton';
 
 export function SettingsPage() {
+  const { user } = useAuth();
+  const sections: SettingsSection[] =
+    user?.role === 'admin'
+      ? ['organization', 'profile', 'notifications', 'security', 'preferences', 'integrations']
+      : user?.role === 'super_admin'
+      ? ['profile', 'security', 'preferences']
+      : ['profile', 'notifications', 'security', 'preferences', 'integrations'];
   const [active, setActive] = useState<SettingsSection>('profile');
   const [isLoading, setIsLoading] = useState(true);
 
@@ -24,7 +33,7 @@ export function SettingsPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[220px_1fr]">
         <aside>
-          <SettingsNav active={active} onChange={setActive} />
+          <SettingsNav active={active} onChange={setActive} sections={sections} />
         </aside>
 
         <div className="min-w-0">
@@ -46,6 +55,7 @@ export function SettingsPage() {
             </div>
           ) : (
             <>
+              {active === 'organization' && sections.includes('organization') && <OrganizationSection />}
               {active === 'profile' && <ProfileSection />}
               {active === 'notifications' && <NotificationsSection />}
               {active === 'security' && <SecuritySection />}

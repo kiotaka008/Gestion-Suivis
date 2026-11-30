@@ -4,6 +4,7 @@ import com.gestionsuivis.backend.config.ExecuteurOrganisation;
 import com.gestionsuivis.backend.repository.UtilisateurRepository;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -107,9 +108,13 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, UtilisateurRepository utilisateurs,
                                                    ExecuteurOrganisation executeur, JwtDecoder jwtDecoder,
-                                                   JsonMapper jsonMapper) throws Exception {
+                                                   JsonMapper jsonMapper,
+                                                   ObjectProvider<RevocationService> revocation) throws Exception {
         ErreursSecuriteHandler erreurs = new ErreursSecuriteHandler(jsonMapper);
-        ConvertisseurJwtUtilisateur convertisseur = new ConvertisseurJwtUtilisateur(utilisateurs, executeur);
+        ConvertisseurJwtUtilisateur convertisseur = new ConvertisseurJwtUtilisateur(utilisateurs, executeur, jeton -> {
+            RevocationService service = revocation.getIfAvailable();
+            return service != null && service.estRevoque(jeton);
+        });
 
         // Le « resource server » ne lit que l'en-tête Authorization (DefaultBearerTokenResolver) :
         // il dispense alors de CSRF les seules requêtes Bearer. Le cookie est lu par CookieJwtFilter,
@@ -120,7 +125,8 @@ public class SecurityConfig {
                 // nouvelle connexion et renouvellerait le jeton CSRF : des requêtes parallèles du
                 // frontend seraient alors refusées. Le jeton reste donc stable pendant la session.
                 .csrf(csrf -> csrf.spa()
-                        .ignoringRequestMatchers("/api/auth/login", "/api/auth/google", "/api/auth/logout", "/api/auth/register")
+                        .ignoringRequestMatchers("/api/auth/login", "/api/auth/google", "/api/auth/logout", "/api/auth/register",
+                                "/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/register-company")
                         .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy()))
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
                 .addFilterBefore(new CookieJwtFilter(jwtDecoder, convertisseur), BearerTokenAuthenticationFilter.class)
@@ -132,8 +138,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(autorisations -> autorisations
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/google", "/api/auth/logout",
-                                "/api/auth/register").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/auth/google/config").permitAll()
+                                "/api/auth/register", "/api/auth/forgot-password", "/api/auth/reset-password",
+                                "/api/auth/register-company").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/auth/google/config", "/api/auth/config").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(serveur -> serveur

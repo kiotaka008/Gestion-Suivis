@@ -18,6 +18,11 @@ public class TropDeTentativesException extends RuntimeException {
         this.delaiAvantNouvelEssai = delaiAvantNouvelEssai;
     }
 
+    public TropDeTentativesException(Duration delaiAvantNouvelEssai, String message) {
+        super(message);
+        this.delaiAvantNouvelEssai = delaiAvantNouvelEssai;
+    }
+
     private static String message(Duration delai) {
         long minutes = Math.max(1, (delai.toSeconds() + 59) / 60);
         return "Trop de tentatives de connexion échouées. Réessayez dans " + minutes

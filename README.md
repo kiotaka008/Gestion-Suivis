@@ -52,9 +52,17 @@
 
 # ```bash
 
-# psql -U postgres -c "CREATE DATABASE gestion\_suivis;"
-
-# psql -U postgres -d gestion\_suivis -f ProjectManager\_SaaS\_Database/database/migrations/20260930\_001\_projectmanager\_initial\_schema.sql
-
-# psql -U postgres -d gestion\_suivis -f ProjectManager\_SaaS\_Database/database/seeds/20260930\_002\_projectmanager\_dev\_seed.sql
+# psql -U postgres -c "CREATE DATABASE projectmanager;"
+# 
+# psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f ProjectManager_SaaS_Database/database/migrations/20260930_001_projectmanager_initial_schema.sql
+# 
+# psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f ProjectManager_SaaS_Database/database/migrations/20261104_004_add_start_date_to_activities.sql
+# 
+# psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f ProjectManager_SaaS_Database/database/migrations/20261130_005_add_super_admin_role.sql
+# 
+# psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f ProjectManager_SaaS_Database/database/migrations/20261130_006_platform_billing_password_reset.sql
+# 
+# psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f ProjectManager_SaaS_Database/database/seeds/20260930_002_projectmanager_dev_seed.sql
+# 
+# psql -U postgres -d projectmanager -v app_password=MOT_DE_PASSE -f ProjectManager_SaaS_Database/database/roles/create_app_role.sql
 
