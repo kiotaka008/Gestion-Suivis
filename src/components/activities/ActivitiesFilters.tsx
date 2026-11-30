@@ -44,9 +44,9 @@ export function ActivitiesFilters({
   return (
     <div className="space-y-3">
       {/* Ligne 1 : Recherche + Filtres principaux */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         {/* Recherche */}
-        <div className="relative flex-1 md:max-w-md">
+        <div className="relative w-full lg:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="search"
@@ -58,8 +58,8 @@ export function ActivitiesFilters({
         </div>
 
         {/* Filtres alignés à droite */}
-        <div className="flex flex-wrap items-center gap-2 md:ml-auto">
-          <div className="hidden items-center gap-1.5 text-xs text-muted-foreground lg:flex">
+        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+          <div className="hidden items-center gap-1.5 text-xs text-muted-foreground md:flex">
             <SlidersHorizontal className="h-4 w-4" />
             <span>Filtres</span>
           </div>

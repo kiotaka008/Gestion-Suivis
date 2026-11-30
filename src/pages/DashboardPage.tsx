@@ -1,5 +1,13 @@
 import { useState, useEffect } from 'react';
-import { FolderKanban, Clock, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Navigate, Link } from 'react-router-dom';
+import {
+  FolderKanban,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
+  CreditCard,
+  ArrowRight,
+} from 'lucide-react';
 import { Container } from '../components/ui/Container';
 import { PageHeader } from '../components/ui/PageHeader';
 import { StatCard } from '../components/dashboard/StatCard';
@@ -10,11 +18,22 @@ import { RecentActivities } from '../components/dashboard/RecentActivities';
 import { UpcomingDeadlines } from '../components/dashboard/UpcomingDeadlines';
 import { ProjectsTable } from '../components/dashboard/ProjectsTable';
 import { DashboardSkeleton } from '../components/dashboard/DashboardSkeleton';
+import { MemberDashboardPage } from './MemberDashboardPage';
+import { Badge } from '../components/ui/Badge';
 import { useAuth } from '../hooks/useAuth';
+import { ROUTES } from '../constants/routes';
+import { getOrganizationById } from '../mocks/organizations';
+
+const PLAN_LABELS: Record<string, string> = {
+  starter: 'Starter',
+  pro: 'Pro',
+  enterprise: 'Enterprise',
+};
 
 export function DashboardPage() {
   const { user } = useAuth();
   const firstName = user?.name?.split(' ')[0] ?? 'vous';
+  const organization = getOrganizationById(user?.organizationId);
 
   const [isLoading, setIsLoading] = useState(true);
 
@@ -27,12 +46,49 @@ export function DashboardPage() {
     return () => clearTimeout(timer);
   }, []);
 
+  if (user?.role === 'super_admin') {
+    return <Navigate to={ROUTES.PLATFORM} replace />;
+  }
+
+  if (user?.role === 'member') {
+    return <MemberDashboardPage />;
+  }
+
   return (
     <Container className="py-6">
       <PageHeader
         title={`Bonjour, ${firstName}`}
         description="Voici un aperçu de l'avancement de vos projets."
       />
+
+      {user?.role === 'admin' && (
+        <div className="mt-6 flex flex-col gap-4 rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50 via-white to-white p-4 dark:border-indigo-500/20 dark:from-indigo-500/10 dark:via-slate-900 dark:to-slate-900 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-300">
+              <CreditCard className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-semibold text-foreground">
+                  Abonnement {PLAN_LABELS[user.plan ?? ''] ?? 'Pro'}
+                </p>
+                <Badge variant="success">Actif</Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {organization
+                  ? `${organization.seatsUsed}/${organization.seats} sièges utilisés · Renouvellement le ${new Date(organization.renewalDate).toLocaleDateString('fr-FR')}`
+                  : 'Gérez votre abonnement et vos sièges.'}
+              </p>
+            </div>
+          </div>
+          <Link
+            to={ROUTES.BILLING}
+            className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-300"
+          >
+            Gérer mon abonnement <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+      )}
 
       {isLoading ? (
         <div className="mt-6">

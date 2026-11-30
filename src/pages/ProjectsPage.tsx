@@ -21,6 +21,7 @@ import { ProjectsFilters, type ViewMode } from '../components/projects/ProjectsF
 import { ProjectCard } from '../components/projects/ProjectCard';
 import { CreateProjectModal } from '../components/projects/CreateProjectModal';
 import { SkeletonTable } from '../components/ui/SkeletonTable';
+import { useAuth } from '../hooks/useAuth';
 import type { Project, ProjectStatus, Priority } from '../types/models';
 import { mockProjects } from '../mocks/projects';
 
@@ -65,6 +66,8 @@ function getPriorityLabel(priority: Priority) {
 
 export function ProjectsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isMember = user?.role === 'member';
   const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -81,12 +84,18 @@ export function ProjectsPage() {
   // Simulation du chargement initial (à remplacer par l'appel API)
   useEffect(() => {
     const timer = setTimeout(() => {
-      setProjects(mockProjects);
+      const visibleProjects = isMember
+        ? mockProjects.filter(
+            (project) =>
+              project.ownerId === user?.id || project.memberIds.includes(user?.id ?? '')
+          )
+        : mockProjects;
+      setProjects(visibleProjects);
       setIsLoading(false);
     }, 800); // Simule un délai de 800ms
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [isMember, user?.id]);
 
   const filtered = useMemo(() => {
     let result = [...projects];
@@ -165,15 +174,21 @@ export function ProjectsPage() {
   return (
     <Container className="py-6">
       <PageHeader
-        title="Projets"
-        description="Gérez tous vos projets en un seul endroit."
+        title={isMember ? 'Mes projets' : 'Projets'}
+        description={
+          isMember
+            ? 'Les projets auxquels vous participez.'
+            : 'Gérez tous vos projets en un seul endroit.'
+        }
         actions={
-          <Button
-            leftIcon={<Plus className="h-4 w-4" />}
-            onClick={() => setIsCreateOpen(true)}
-          >
-            Nouveau projet
-          </Button>
+          isMember ? undefined : (
+            <Button
+              leftIcon={<Plus className="h-4 w-4" />}
+              onClick={() => setIsCreateOpen(true)}
+            >
+              Nouveau projet
+            </Button>
+          )
         }
       />
 
@@ -201,14 +216,20 @@ export function ProjectsPage() {
           <EmptyState
             icon={<FolderKanban className="h-6 w-6" />}
             title="Aucun projet trouvé"
-            description="Ajustez vos filtres ou créez un nouveau projet."
+            description={
+              isMember
+                ? "Vous n'êtes encore rattaché à aucun projet."
+                : 'Ajustez vos filtres ou créez un nouveau projet.'
+            }
             action={
-              <Button
-                leftIcon={<Plus className="h-4 w-4" />}
-                onClick={() => setIsCreateOpen(true)}
-              >
-                Créer un projet
-              </Button>
+              isMember ? undefined : (
+                <Button
+                  leftIcon={<Plus className="h-4 w-4" />}
+                  onClick={() => setIsCreateOpen(true)}
+                >
+                  Créer un projet
+                </Button>
+              )
             }
           />
         ) : view === 'table' ? (
@@ -254,6 +275,7 @@ export function ProjectsPage() {
                       <div className="flex items-center gap-2">
                         <ProgressBar
                           value={project.progress}
+                          className="min-w-[4rem]"
                           variant={
                             project.progress === 100
                               ? 'success'
@@ -297,7 +319,7 @@ export function ProjectsPage() {
                 key={project.id}
                 project={project}
                 onView={(p) => navigate(`/projects/${p.id}`)}
-                onDelete={(p) => setDeleteTarget(p)}
+                onDelete={isMember ? undefined : (p) => setDeleteTarget(p)}
               />
             ))}
           </div>

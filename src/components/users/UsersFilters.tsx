@@ -53,7 +53,7 @@ export function UsersFilters({
           onChange={(e) => onRoleChange(e.target.value)}
           options={[
             { value: 'all', label: 'Tous les rôles' },
-            { value: 'admin', label: 'Administrateur' },
+            { value: 'admin', label: 'Admin client' },
             { value: 'manager', label: 'Responsable' },
             { value: 'member', label: 'Membre' },
           ]}

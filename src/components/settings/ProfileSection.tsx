@@ -6,10 +6,12 @@ import { Textarea } from '../ui/Textarea';
 import { Button } from '../ui/Button';
 import { Avatar } from '../ui/Avatar';
 import { Alert } from '../ui/Alert';
+import { useAuth } from '../../hooks/useAuth';
 
 export function ProfileSection() {
-  const [name, setName] = useState('Rickael Brayan');
-  const [email, setEmail] = useState('rickael@company.com');
+  const { user } = useAuth();
+  const [name, setName] = useState(user?.name ?? '');
+  const [email, setEmail] = useState(user?.email ?? '');
   const [bio, setBio] = useState('');
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);

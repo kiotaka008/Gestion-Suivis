@@ -9,7 +9,6 @@ import {
   TableHeader,
   TableRow,
 } from '../ui/Table';
-import type { ProjectStatus } from '../../types/models';
 import { reportsProjectsSummary } from '../../mocks/reports';
 
 function getStatusVariant(status: string) {

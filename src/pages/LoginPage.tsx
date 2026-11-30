@@ -1,48 +1,38 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate, Link } from 'react-router-dom';
-import { Mail, Lock, ArrowRight, Shield } from 'lucide-react';
+import {
+  Mail,
+  Lock,
+  ArrowRight,
+  Shield,
+  Building2,
+  UserRound,
+  Crown,
+  Sparkles,
+} from 'lucide-react';
 import { Input } from '../components/ui/Input';
 import { Checkbox } from '../components/ui/Checkbox';
 import { Alert } from '../components/ui/Alert';
 import { Spinner } from '../components/ui/Spinner';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
+import { BrandLogo } from '../components/brand/BrandLogo';
 import { useAuth } from '../hooks/useAuth';
 import { ROUTES } from '../constants/routes';
+import { APP_NAME } from '../constants/brand';
 import { ApiError } from '../services/ApiError';
+import { demoAccounts } from '../mocks/demoAccounts';
+import { getHomeRoute } from '../utils/permissions';
 import arriere from '../assets/arriere.png';
 
 interface LocationState {
   from?: { pathname: string };
 }
 
-function GoogleIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-    </svg>
-  );
-}
-
-function AppLogo() {
-  return (
-    <div className="flex items-center gap-2.5">
-      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600 shadow-lg shadow-indigo-500/30">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
-          <rect x="3" y="3" width="7" height="7" rx="1.5" />
-          <rect x="14" y="3" width="7" height="7" rx="1.5" />
-          <rect x="3" y="14" width="7" height="7" rx="1.5" />
-          <rect x="14" y="14" width="7" height="7" rx="1.5" />
-        </svg>
-      </div>
-      <span className="text-lg font-bold text-white">
-        E-<span className="text-indigo-300">prest</span>
-      </span>
-    </div>
-  );
-}
+const DEMO_ICONS = {
+  super_admin: Crown,
+  admin: Building2,
+  member: UserRound,
+} as const;
 
 function FeatureChip({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) {
   return (
@@ -59,7 +49,7 @@ function FeatureChip({ icon, title, subtitle }: { icon: React.ReactNode; title: 
 }
 
 export function LoginPage() {
-  const { login, isAuthenticated, isLoading } = useAuth();
+  const { login, loginAsDemo, isAuthenticated, isLoading, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const state = location.state as LocationState | null;
@@ -68,6 +58,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [demoLoading, setDemoLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   if (isLoading) {
@@ -79,7 +70,7 @@ export function LoginPage() {
   }
 
   if (isAuthenticated) {
-    return <Navigate to={state?.from?.pathname ?? ROUTES.DASHBOARD} replace />;
+    return <Navigate to={state?.from?.pathname ?? getHomeRoute(user?.role)} replace />;
   }
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -87,8 +78,8 @@ export function LoginPage() {
     setError(null);
     setIsSubmitting(true);
     try {
-      await login({ email: email.trim(), password });
-      navigate(state?.from?.pathname ?? ROUTES.DASHBOARD, { replace: true });
+      const loggedUser = await login({ email: email.trim(), password, remember });
+      navigate(getHomeRoute(loggedUser.role), { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Une erreur est survenue.');
     } finally {
@@ -97,32 +88,50 @@ export function LoginPage() {
     }
   };
 
+  const onDemoLogin = async (demoEmail: string) => {
+    setError(null);
+    setDemoLoading(demoEmail);
+    try {
+      const loggedUser = await loginAsDemo(demoEmail);
+      navigate(getHomeRoute(loggedUser.role), { replace: true });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Connexion de démonstration impossible.');
+    } finally {
+      setDemoLoading(null);
+    }
+  };
+
   return (
     <div className="relative flex min-h-screen bg-[#0a0a1a]">
       {/* COLONNE GAUCHE */}
       <div className="relative hidden flex-1 lg:block">
         <img src={arriere} alt="" className="absolute inset-0 h-full w-full object-cover" aria-hidden="true" />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent" aria-hidden="true" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-transparent" aria-hidden="true" />
 
         <div className="relative z-10 flex h-full flex-col justify-between p-10">
           <div className="flex items-center gap-10">
-            <AppLogo />
+            <BrandLogo size="md" />
             <div className="hidden items-center gap-2 text-sm text-white/70 xl:flex">
               <span>Planifier</span>
               <span className="text-white/30">·</span>
               <span>Collaborer</span>
               <span className="text-white/30">·</span>
-              <span>Réussir</span>
+              <span>Piloter</span>
             </div>
           </div>
 
           <div className="max-w-xl">
-            <h1 className="text-5xl font-bold leading-[1.1] tracking-tight text-white xl:text-6xl">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-white/80 backdrop-blur">
+              <Sparkles className="h-3.5 w-3.5" />
+              Plateforme SaaS multi-organisations
+            </span>
+            <h1 className="mt-5 text-5xl font-bold leading-[1.1] tracking-tight text-white xl:text-6xl">
               Une meilleure façon<br />
-              de gérer <span className="bg-gradient-to-r from-indigo-400 to-blue-400 bg-clip-text text-transparent">vos projets</span>.
+              de gérer <span className="bg-gradient-to-r from-indigo-300 to-sky-300 bg-clip-text text-transparent">vos projets</span>.
             </h1>
             <p className="mt-5 max-w-md text-base leading-relaxed text-white/70">
-              Centralisez vos projets, vos activités et vos équipes dans une seule plateforme.
+              Centralisez vos projets, vos activités et vos équipes dans un espace
+              sécurisé, pensé pour les organisations qui grandissent.
             </p>
 
             <div className="mt-10 flex flex-wrap gap-8">
@@ -145,7 +154,7 @@ export function LoginPage() {
                   </svg>
                 }
                 title="Une équipe"
-                subtitle="soudée"
+                subtitle="alignée"
               />
               <FeatureChip
                 icon={
@@ -153,20 +162,20 @@ export function LoginPage() {
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                   </svg>
                 }
-                title="Des projets"
-                subtitle="réussis"
+                title="Des données"
+                subtitle="protégées"
               />
             </div>
           </div>
 
           <div className="text-xs text-white/50">
-            © {new Date().getFullYear()} E-prest Project Manager
+            © {new Date().getFullYear()} {APP_NAME} — Tous droits réservés.
           </div>
         </div>
       </div>
 
       {/* COLONNE DROITE */}
-      <div className="flex w-full items-center justify-center bg-[#f5f5fa] p-6 lg:w-[560px] lg:p-12 dark:bg-slate-950">
+      <div className="flex w-full items-start justify-center overflow-y-auto bg-[#f5f5fa] p-6 py-10 lg:w-[600px] lg:items-center lg:p-10 dark:bg-slate-950">
         <div className="relative w-full max-w-md">
           <div className="absolute -left-3 top-0 h-16 w-1.5 rounded-full bg-gradient-to-b from-indigo-500 to-purple-500" />
 
@@ -175,17 +184,16 @@ export function LoginPage() {
               <ThemeToggle />
             </div>
 
-            <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 shadow-lg shadow-indigo-500/30">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
-                <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                <rect x="14" y="14" width="7" height="7" rx="1.5" />
-              </svg>
+            <BrandLogo variant="onLight" size="sm" className="mb-6 lg:hidden" />
+
+            <div className="mb-6 hidden h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-blue-600 shadow-lg shadow-indigo-500/30 lg:flex">
+              <Shield className="h-6 w-6 text-white" />
             </div>
 
             <h2 className="text-3xl font-bold text-slate-900 dark:text-white">Connexion</h2>
-            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Accédez à votre espace de travail.</p>
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+              Accédez à votre espace de travail {APP_NAME}.
+            </p>
 
             {error && (
               <Alert variant="danger" className="mt-4">
@@ -195,11 +203,11 @@ export function LoginPage() {
 
             <form onSubmit={onSubmit} className="mt-6 space-y-5" noValidate>
               <Input
-                label="Email"
+                label="Email professionnel"
                 name="email"
                 type="email"
                 autoComplete="email"
-                placeholder="vous@email.com"
+                placeholder="vous@entreprise.com"
                 leftIcon={<Mail className="h-4 w-4" />}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -225,11 +233,11 @@ export function LoginPage() {
                   onChange={(e) => setRemember(e.target.checked)}
                 />
                 <Link
-  to={ROUTES.FORGOT_PASSWORD}
-  className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
->
-  Mot de passe oublié ?
-</Link>
+                  to={ROUTES.FORGOT_PASSWORD}
+                  className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                >
+                  Mot de passe oublié ?
+                </Link>
               </div>
 
               <button
@@ -248,24 +256,53 @@ export function LoginPage() {
               </button>
             </form>
 
-            <div className="my-6 flex items-center gap-3">
-              <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
-              <span className="text-xs font-medium uppercase tracking-wider text-slate-400">ou</span>
-              <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
-            </div>
+            <div className="mt-7 rounded-xl border border-dashed border-slate-200 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/40">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Accès de démonstration
+                </p>
+                <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                  Sans backend
+                </span>
+              </div>
 
-            <button
-              type="button"
-              className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-            >
-              <GoogleIcon className="h-5 w-5" />
-              Continuer avec Google
-            </button>
+              <div className="mt-3 space-y-2">
+                {demoAccounts.map((account) => {
+                  const Icon = DEMO_ICONS[account.role as keyof typeof DEMO_ICONS] ?? UserRound;
+                  return (
+                    <button
+                      key={account.id}
+                      type="button"
+                      onClick={() => void onDemoLogin(account.email)}
+                      disabled={demoLoading !== null || isSubmitting}
+                      className="flex w-full items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-indigo-300 hover:bg-indigo-50/50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+                        {demoLoading === account.email ? (
+                          <Spinner size="sm" />
+                        ) : (
+                          <Icon className="h-4 w-4" />
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-slate-800 dark:text-slate-100">
+                          {account.label}
+                        </span>
+                        <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                          {account.description}
+                        </span>
+                      </span>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
               Pas encore de compte ?{' '}
               <Link to={ROUTES.REGISTER} className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
-                Créer un compte
+                Créer mon organisation
               </Link>
             </p>
 

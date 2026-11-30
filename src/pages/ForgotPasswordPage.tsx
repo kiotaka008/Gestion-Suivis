@@ -5,34 +5,10 @@ import { ArrowLeft, Mail, ShieldCheck } from 'lucide-react';
 import { Input } from '../components/ui/Input';
 import { Alert } from '../components/ui/Alert';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
+import { BrandLogo } from '../components/brand/BrandLogo';
 import { ROUTES } from '../constants/routes';
+import { APP_NAME } from '../constants/brand';
 import arriere from '../assets/arriere.png';
-
-function AppLogo() {
-  return (
-    <div className="flex items-center gap-2.5">
-      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600 shadow-lg shadow-indigo-500/30">
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="white"
-          strokeWidth="2.5"
-        >
-          <rect x="3" y="3" width="7" height="7" rx="1.5" />
-          <rect x="14" y="3" width="7" height="7" rx="1.5" />
-          <rect x="3" y="14" width="7" height="7" rx="1.5" />
-          <rect x="14" y="14" width="7" height="7" rx="1.5" />
-        </svg>
-      </div>
-
-      <span className="text-lg font-bold text-white">
-        E-<span className="text-indigo-300">prest</span>
-      </span>
-    </div>
-  );
-}
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -60,7 +36,7 @@ export function ForgotPasswordPage() {
         />
 
         <div className="relative z-10 flex h-full flex-col justify-between p-10">
-          <AppLogo />
+          <BrandLogo />
 
           <div className="max-w-xl">
             <h1 className="text-5xl font-bold leading-[1.1] tracking-tight text-white xl:text-6xl">
@@ -73,7 +49,7 @@ export function ForgotPasswordPage() {
           </div>
 
           <div className="text-xs text-white/50">
-            © {new Date().getFullYear()} E-prest Project Manager
+            © {new Date().getFullYear()} {APP_NAME} — Tous droits réservés.
           </div>
         </div>
       </div>

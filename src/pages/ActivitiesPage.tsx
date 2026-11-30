@@ -19,6 +19,7 @@ import {
 import { ActivitiesFilters, type ViewMode } from '../components/activities/ActivitiesFilters';
 import { ActivityCard } from '../components/activities/ActivityCard';
 import { CreateActivityModal } from '../components/activities/CreateActivityModal';
+import { useAuth } from '../hooks/useAuth';
 import type { Activity, ActivityStatus, Priority } from '../types/models';
 import { mockActivities } from '../mocks/activities';
 import { mockProjects } from '../mocks/projects';
@@ -51,6 +52,25 @@ function getPriorityLabel(priority: Priority) {
 }
 
 export function ActivitiesPage() {
+  const { user } = useAuth();
+  const isMember = user?.role === 'member';
+
+  const visibleProjects = useMemo(
+    () =>
+      isMember
+        ? mockProjects.filter(
+            (project) =>
+              project.ownerId === user?.id || project.memberIds.includes(user?.id ?? '')
+          )
+        : mockProjects,
+    [isMember, user?.id]
+  );
+
+  const visibleProjectIds = useMemo(
+    () => new Set(visibleProjects.map((project) => project.id)),
+    [visibleProjects]
+  );
+
   const [activities, setActivities] = useState<Activity[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -67,11 +87,15 @@ export function ActivitiesPage() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setActivities(mockActivities);
+      setActivities(
+        isMember
+          ? mockActivities.filter((activity) => visibleProjectIds.has(activity.projectId))
+          : mockActivities
+      );
       setIsLoading(false);
     }, 800);
     return () => clearTimeout(timer);
-  }, []);
+  }, [isMember, visibleProjectIds]);
 
   const filtered = useMemo(() => {
     let result = [...activities];
@@ -138,11 +162,15 @@ export function ActivitiesPage() {
   return (
     <Container className="py-6">
       <PageHeader
-        title="Activités"
-        description="Toutes les activités de vos projets."
+        title={isMember ? 'Mes tâches' : 'Activités'}
+        description={
+          isMember
+            ? 'Les tâches liées aux projets auxquels vous participez.'
+            : 'Toutes les activités de vos projets.'
+        }
         actions={
           <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setIsCreateOpen(true)}>
-            Nouvelle activité
+            {isMember ? 'Nouvelle tâche' : 'Nouvelle activité'}
           </Button>
         }
       />
@@ -155,7 +183,7 @@ export function ActivitiesPage() {
           projectId={projectId} onProjectChange={setProjectId}
           sort={sort} onSortChange={setSort}
           view={view} onViewChange={setView}
-          projects={mockProjects}
+          projects={visibleProjects}
         />
       </div>
 
@@ -189,7 +217,7 @@ export function ActivitiesPage() {
                     <TableCell className="text-sm text-muted-foreground">{findProjectName(activity.projectId)}</TableCell>
                     <TableCell className="w-48">
                       <div className="flex items-center gap-2">
-                        <ProgressBar value={activity.progress} variant={activity.progress === 100 ? 'success' : activity.progress < 40 ? 'danger' : 'default'} />
+                        <ProgressBar value={activity.progress} className="min-w-[4rem]" variant={activity.progress === 100 ? 'success' : activity.progress < 40 ? 'danger' : 'default'} />
                         <span className="w-10 shrink-0 text-xs text-muted-foreground">{activity.progress}%</span>
                       </div>
                     </TableCell>
@@ -212,7 +240,7 @@ export function ActivitiesPage() {
         )}
       </div>
 
-      <CreateActivityModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} onCreate={handleCreate} projects={mockProjects} />
+      <CreateActivityModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} onCreate={handleCreate} projects={visibleProjects} />
       <ConfirmDialog isOpen={!!deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={handleDeleteConfirm} title="Supprimer l'activité ?" description={`L'activité "${deleteTarget?.title}" sera définitivement supprimée.`} confirmLabel="Supprimer" isLoading={isDeleting} />
     </Container>
   );

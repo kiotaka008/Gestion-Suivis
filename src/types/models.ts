@@ -1,4 +1,14 @@
-export type Role = 'admin' | 'manager' | 'member';
+/**
+ * Rôles de la plateforme SaaS :
+ * - super_admin : équipe ALTIORA-PREST (éditeur du SaaS)
+ * - admin       : administrateur de l'entreprise cliente (abonné)
+ * - manager     : responsable d'équipe côté client
+ * - member      : collaborateur / membre côté client
+ */
+export type Role = 'super_admin' | 'admin' | 'manager' | 'member';
+
+export type PlanId = 'starter' | 'pro' | 'enterprise';
+export type OrganizationStatus = 'active' | 'trial' | 'suspended';
 
 export type ProjectStatus = 'active' | 'on_hold' | 'completed' | 'archived';
 export type ActivityStatus = 'todo' | 'in_progress' | 'done' | 'blocked';
@@ -12,6 +22,48 @@ export interface User {
   avatarUrl?: string;
   isActive: boolean;
   createdAt: string;
+  organizationId?: string;
+  organizationName?: string;
+  plan?: PlanId;
+  lastLoginAt?: string;
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  slug: string;
+  plan: PlanId;
+  status: OrganizationStatus;
+  seats: number;
+  seatsUsed: number;
+  mrr: number;
+  ownerName: string;
+  ownerEmail: string;
+  country: string;
+  createdAt: string;
+  renewalDate: string;
+}
+
+export type InvoiceStatus = 'paid' | 'pending' | 'failed';
+
+export interface Invoice {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  plan: PlanId;
+  amount: number;
+  status: InvoiceStatus;
+  issuedAt: string;
+  dueAt: string;
+}
+
+export interface PlatformUser {
+  id: string;
+  name: string;
+  email: string;
+  role: 'super_admin' | 'support' | 'finance';
+  isActive: boolean;
+  lastActiveAt: string;
 }
 
 export interface Project {
@@ -53,3 +105,4 @@ export interface Notification {
   message?: string;
   isRead: boolean;
   createdAt: string;
+}

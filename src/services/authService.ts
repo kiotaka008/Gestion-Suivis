@@ -4,6 +4,8 @@ import type { User } from '../types/models';
 export interface LoginPayload {
   email: string;
   password: string;
+  /** Conserver la session après fermeture du navigateur. */
+  remember?: boolean;
 }
 
 export interface LoginResponse {
@@ -12,7 +14,8 @@ export interface LoginResponse {
 
 export const authService = {
   async login(payload: LoginPayload): Promise<LoginResponse> {
-    const { data } = await api.post<LoginResponse>('/auth/login', payload);
+    const { email, password } = payload;
+    const { data } = await api.post<LoginResponse>('/auth/login', { email, password });
     return data;
   },
 
@@ -25,7 +28,7 @@ export const authService = {
 
     // Si le backend répond avec du HTML au lieu de JSON,
     // c'est que ce n'est PAS le vrai endpoint d'auth.
-    const contentType = headers['content-type'] ?? '';
+    const contentType = String(headers['content-type'] ?? '');
     if (!contentType.includes('application/json')) {
       throw new Error('Invalid auth response');
     }

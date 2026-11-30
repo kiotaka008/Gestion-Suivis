@@ -3,8 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { AuthProvider } from './contexts/AuthContext';
 import { DashboardLayout } from './layouts/DashboardLayout';
-import { Container } from './components/ui/Container';
-import { PageHeader } from './components/ui/PageHeader';
+import { ProtectedRoute } from './routes/ProtectedRoute';
 import { ROUTES } from './constants/routes';
 import { Spinner } from './components/ui/Spinner';
 
@@ -25,11 +24,23 @@ const ReportsPage = lazy(() => import('./pages/ReportsPage').then(m => ({ defaul
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
 const AIAssistantPage = lazy(() => import('./pages/AIAssistantPage').then(m => ({ default: m.AIAssistantPage })));
+const BillingPage = lazy(() => import('./pages/BillingPage').then(m => ({ default: m.BillingPage })));
 
-const Placeholder = ({ title }: { title: string }) => (
-  <Container>
-    <PageHeader title={title} description="Page en construction." />
-  </Container>
+// Console éditeur (super admin)
+const PlatformDashboardPage = lazy(() =>
+  import('./pages/PlatformDashboardPage').then(m => ({ default: m.PlatformDashboardPage }))
+);
+const OrganizationsPage = lazy(() =>
+  import('./pages/OrganizationsPage').then(m => ({ default: m.OrganizationsPage }))
+);
+const SubscriptionsPage = lazy(() =>
+  import('./pages/SubscriptionsPage').then(m => ({ default: m.SubscriptionsPage }))
+);
+const PlatformUsersPage = lazy(() =>
+  import('./pages/PlatformUsersPage').then(m => ({ default: m.PlatformUsersPage }))
+);
+const PlatformSettingsPage = lazy(() =>
+  import('./pages/PlatformSettingsPage').then(m => ({ default: m.PlatformSettingsPage }))
 );
 
 // Composant de chargement pour Suspense
@@ -48,22 +59,38 @@ function App() {
             <Routes>
               <Route path={ROUTES.LOGIN} element={<LoginPage />} />
               <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
-              <Route
-  path={ROUTES.FORGOT_PASSWORD}
-  element={<ForgotPasswordPage />}
-/>
+              <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
 
-              <Route>
+              {/* Espace authentifié */}
+              <Route element={<ProtectedRoute />}>
                 <Route element={<DashboardLayout />}>
                   <Route path={ROUTES.DASHBOARD} element={<DashboardPage />} />
-                  <Route path={ROUTES.PROJECTS} element={<ProjectsPage />} />
-                  <Route path={`${ROUTES.PROJECTS}/:id`} element={<ProjectDetailPage />} />
-                  <Route path={ROUTES.ACTIVITIES} element={<ActivitiesPage />} />
-                  <Route path={ROUTES.USERS} element={<UsersPage />} />
-                  <Route path={ROUTES.REPORTS} element={<ReportsPage />} />
-                  <Route path={ROUTES.NOTIFICATIONS} element={<NotificationsPage />} />
-                  <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
-                  <Route path={ROUTES.AI_ASSISTANT} element={<AIAssistantPage />} />
+
+                  {/* Espace client (admin, responsable, membre) */}
+                  <Route element={<ProtectedRoute allowedRoles={['admin', 'manager', 'member']} />}>
+                    <Route path={ROUTES.PROJECTS} element={<ProjectsPage />} />
+                    <Route path={`${ROUTES.PROJECTS}/:id`} element={<ProjectDetailPage />} />
+                    <Route path={ROUTES.ACTIVITIES} element={<ActivitiesPage />} />
+                    <Route path={ROUTES.REPORTS} element={<ReportsPage />} />
+                    <Route path={ROUTES.AI_ASSISTANT} element={<AIAssistantPage />} />
+                    <Route path={ROUTES.NOTIFICATIONS} element={<NotificationsPage />} />
+                    <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
+                  </Route>
+
+                  {/* Administration de l'organisation cliente */}
+                  <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+                    <Route path={ROUTES.USERS} element={<UsersPage />} />
+                    <Route path={ROUTES.BILLING} element={<BillingPage />} />
+                  </Route>
+
+                  {/* Console éditeur ALTIORA-PREST */}
+                  <Route element={<ProtectedRoute allowedRoles={['super_admin']} />}>
+                    <Route path={ROUTES.PLATFORM} element={<PlatformDashboardPage />} />
+                    <Route path={ROUTES.PLATFORM_ORGANIZATIONS} element={<OrganizationsPage />} />
+                    <Route path={ROUTES.PLATFORM_SUBSCRIPTIONS} element={<SubscriptionsPage />} />
+                    <Route path={ROUTES.PLATFORM_USERS} element={<PlatformUsersPage />} />
+                    <Route path={ROUTES.PLATFORM_SETTINGS} element={<PlatformSettingsPage />} />
+                  </Route>
                 </Route>
               </Route>
 
