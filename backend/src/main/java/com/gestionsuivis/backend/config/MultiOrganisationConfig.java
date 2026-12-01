@@ -66,7 +66,13 @@ public class MultiOrganisationConfig {
         };
     }
 
-    /** Positionne {@code app.current_organization_id} sur chaque connexion empruntée au pool. */
+    /**
+     * Positionne {@code app.current_organization_id} à chaque emprunt, avant les requêtes de
+     * l'application. La portée session est nécessaire ici : une portée transaction
+     * ({@code true}) expirerait si cette initialisation a lieu avant l'ouverture de la transaction.
+     * Chaque nouvel emprunt remplace aussi la valeur résiduelle de la connexion poolée, y compris
+     * par une valeur vide en l'absence de contexte.
+     */
     static class DataSourceContexteRls extends DelegatingDataSource {
 
         DataSourceContexteRls(DataSource cible) {
