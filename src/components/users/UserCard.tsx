@@ -7,19 +7,23 @@ import { Dropdown } from '../ui/Dropdown';
 
 function getRoleVariant(role: Role) {
   switch (role) {
-    case 'admin':
+    case 'super_admin':
       return 'danger' as const;
-    case 'manager':
+    case 'admin':
       return 'warning' as const;
-    default:
+    case 'manager':
       return 'info' as const;
+    default:
+      return 'muted' as const;
   }
 }
 
 function getRoleLabel(role: Role) {
   switch (role) {
+    case 'super_admin':
+      return 'Super admin';
     case 'admin':
-      return 'Administrateur';
+      return 'Admin client';
     case 'manager':
       return 'Responsable';
     default:

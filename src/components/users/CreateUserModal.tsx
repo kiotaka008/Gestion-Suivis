@@ -221,7 +221,7 @@ export function CreateUserModal({ isOpen, onClose, onCreate, user, onUpdate, onC
           options={[
             { value: 'member', label: 'Membre' },
             { value: 'manager', label: 'Responsable' },
-            { value: 'admin', label: 'Administrateur' },
+            { value: 'admin', label: 'Administrateur client' },
           ]}
         />
       </form>

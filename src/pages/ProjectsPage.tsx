@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Plus, FolderKanban } from 'lucide-react';
 import { Container } from '../components/ui/Container';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -21,12 +21,9 @@ import { ProjectsFilters, type ViewMode } from '../components/projects/ProjectsF
 import { ProjectCard } from '../components/projects/ProjectCard';
 import { CreateProjectModal } from '../components/projects/CreateProjectModal';
 import { SkeletonTable } from '../components/ui/SkeletonTable';
+import { useAuth } from '../hooks/useAuth';
 import type { Project, ProjectStatus, Priority } from '../types/models';
-import { Alert } from '../components/ui/Alert';
-import { BoutonActualiser } from '../components/ui/BoutonActualiser';
-import { projectService } from '../services/projectService';
-import { ApiError } from '../services/ApiError';
-import { usePermissions } from '../hooks/usePermissions';
+import { mockProjects } from '../mocks/projects';
 
 function getStatusVariant(status: ProjectStatus) {
   switch (status) {
@@ -69,49 +66,36 @@ function getPriorityLabel(priority: Priority) {
 
 export function ProjectsPage() {
   const navigate = useNavigate();
-  const permissions = usePermissions();
-  const [searchParams] = useSearchParams();
+  const { user } = useAuth();
+  const isMember = user?.role === 'member';
   const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Recherche transmise par la barre de recherche de l'en-tête (?search=...) : appliquée à
-  // l'ouverture de la page et à chaque nouvelle recherche, même si la page est déjà affichée.
-  const paramRecherche = searchParams.get('search') ?? '';
-  const [search, setSearch] = useState(paramRecherche);
-  const [dernierParam, setDernierParam] = useState(paramRecherche);
-  if (paramRecherche !== dernierParam) {
-    setDernierParam(paramRecherche);
-    setSearch(paramRecherche);
-  }
+  const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [priority, setPriority] = useState('all');
   const [sort, setSort] = useState('recent');
   const [view, setView] = useState<ViewMode>('table');
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [editTarget, setEditTarget] = useState<Project | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  // Chargement des projets visibles par l'utilisateur connecté.
+  // Simulation du chargement initial (à remplacer par l'appel API)
   useEffect(() => {
-    let annule = false;
-    projectService
-      .listAll()
-      .then((liste) => {
-        if (!annule) setProjects(liste);
-      })
-      .catch((err) => {
-        if (!annule) setError(err instanceof ApiError ? err.message : 'Chargement des projets impossible.');
-      })
-      .finally(() => {
-        if (!annule) setIsLoading(false);
-      });
-    return () => {
-      annule = true;
-    };
-  }, []);
+    const timer = setTimeout(() => {
+      const visibleProjects = isMember
+        ? mockProjects.filter(
+            (project) =>
+              project.ownerId === user?.id || project.memberIds.includes(user?.id ?? '')
+          )
+        : mockProjects;
+      setProjects(visibleProjects);
+      setIsLoading(false);
+    }, 800); // Simule un délai de 800ms
+
+    return () => clearTimeout(timer);
+  }, [isMember, user?.id]);
 
   const filtered = useMemo(() => {
     let result = [...projects];
@@ -161,94 +145,52 @@ export function ProjectsPage() {
     return result;
   }, [projects, search, status, priority, sort]);
 
-  // Les erreurs remontent jusqu'au formulaire, qui affiche le message du backend.
-  const handleCreate = async (data: Partial<Project>) => {
-    const cree = await projectService.create(data);
-    setProjects((prev) => [cree, ...prev]);
-  };
-
-  const handleUpdate = async (data: Partial<Project>) => {
-    if (!editTarget) return;
-    const modifie = await projectService.update(editTarget.id, data);
-    setProjects((prev) => prev.map((p) => (p.id === modifie.id ? modifie : p)));
-  };
-
-  // Conflit 409 : le projet est relu ; le formulaire garde la saisie jusqu'au clic « Recharger ».
-  const rechargerProjet = async () => {
-    if (!editTarget) return;
-    const actuel = await projectService.getById(editTarget.id);
-    setProjects((prev) => prev.map((p) => (p.id === actuel.id ? actuel : p)));
-    setEditTarget(actuel);
-  };
-
-  // AUD-002, F9 : après un 404, le projet a disparu (retiré de la liste) ; après un 409, il est
-  // relu une fois. Le message d'erreur déjà affiché n'est jamais remplacé.
-  const relireProjetApresEchec = async (id: string, err: unknown) => {
-    const statut = err instanceof ApiError ? err.status : undefined;
-    const retirer = () => setProjects((prev) => prev.filter((p) => p.id !== id));
-    if (statut === 404) {
-      retirer();
-      return;
-    }
-    if (statut !== 409) return;
-    try {
-      const actuel = await projectService.getById(id);
-      setProjects((prev) => prev.map((p) => (p.id === actuel.id ? actuel : p)));
-    } catch (relecture) {
-      if (relecture instanceof ApiError && relecture.status === 404) retirer();
-    }
-  };
-
-  // AUD-002, F9 : actualisation manuelle ; ni le formulaire ouvert ni sa cible ne sont modifiés.
-  const actualiser = async () => {
-    try {
-      setProjects(await projectService.listAll());
-      setError(null);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Actualisation impossible.');
-    }
+  const handleCreate = (data: Partial<Project>) => {
+    const newProject: Project = {
+      id: `p-${Date.now()}`,
+      name: data.name ?? 'Sans titre',
+      description: data.description,
+      status: data.status ?? 'active',
+      priority: data.priority ?? 'medium',
+      progress: 0,
+      ownerId: 'u-001',
+      memberIds: ['u-001'],
+      dueDate: data.dueDate,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setProjects((prev) => [newProject, ...prev]);
   };
 
   const handleDeleteConfirm = async () => {
     if (!deleteTarget) return;
     setIsDeleting(true);
-    try {
-      await projectService.remove(deleteTarget.id);
-      setProjects((prev) => prev.filter((p) => p.id !== deleteTarget.id));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Suppression impossible.');
-      await relireProjetApresEchec(deleteTarget.id, err);
-    } finally {
-      setIsDeleting(false);
-      setDeleteTarget(null);
-    }
+    await new Promise((r) => setTimeout(r, 400));
+    setProjects((prev) => prev.filter((p) => p.id !== deleteTarget.id));
+    setIsDeleting(false);
+    setDeleteTarget(null);
   };
 
   return (
     <Container className="py-6">
       <PageHeader
-        title="Projets"
-        description="Gérez tous vos projets en un seul endroit."
+        title={isMember ? 'Mes projets' : 'Projets'}
+        description={
+          isMember
+            ? 'Les projets auxquels vous participez.'
+            : 'Gérez tous vos projets en un seul endroit.'
+        }
         actions={
-          <>
-            <BoutonActualiser onActualiser={actualiser} />
-            {permissions.canCreateProject && (
-              <Button
-                leftIcon={<Plus className="h-4 w-4" />}
-                onClick={() => setIsCreateOpen(true)}
-              >
-                Nouveau projet
-              </Button>
-            )}
-          </>
+          isMember ? undefined : (
+            <Button
+              leftIcon={<Plus className="h-4 w-4" />}
+              onClick={() => setIsCreateOpen(true)}
+            >
+              Nouveau projet
+            </Button>
+          )
         }
       />
-
-      {error && (
-        <Alert variant="danger" className="mt-6">
-          {error}
-        </Alert>
-      )}
 
       <div className="mt-6">
         <ProjectsFilters
@@ -275,12 +217,12 @@ export function ProjectsPage() {
             icon={<FolderKanban className="h-6 w-6" />}
             title="Aucun projet trouvé"
             description={
-              permissions.canCreateProject
-                ? 'Ajustez vos filtres ou créez un nouveau projet.'
-                : 'Ajustez vos filtres : seuls les projets auxquels vous participez sont affichés.'
+              isMember
+                ? "Vous n'êtes encore rattaché à aucun projet."
+                : 'Ajustez vos filtres ou créez un nouveau projet.'
             }
             action={
-              permissions.canCreateProject && (
+              isMember ? undefined : (
                 <Button
                   leftIcon={<Plus className="h-4 w-4" />}
                   onClick={() => setIsCreateOpen(true)}
@@ -333,6 +275,7 @@ export function ProjectsPage() {
                       <div className="flex items-center gap-2">
                         <ProgressBar
                           value={project.progress}
+                          className="min-w-[4rem]"
                           variant={
                             project.progress === 100
                               ? 'success'
@@ -376,8 +319,7 @@ export function ProjectsPage() {
                 key={project.id}
                 project={project}
                 onView={(p) => navigate(`/projects/${p.id}`)}
-                onEdit={permissions.canManageProject(project) ? (p) => setEditTarget(p) : undefined}
-                onDelete={permissions.canDeleteProject ? (p) => setDeleteTarget(p) : undefined}
+                onDelete={isMember ? undefined : (p) => setDeleteTarget(p)}
               />
             ))}
           </div>
@@ -389,17 +331,6 @@ export function ProjectsPage() {
         onClose={() => setIsCreateOpen(false)}
         onCreate={handleCreate}
       />
-
-      {editTarget && (
-        <CreateProjectModal
-          key={editTarget.id}
-          isOpen
-          project={editTarget}
-          onClose={() => setEditTarget(null)}
-          onCreate={handleUpdate}
-          onConflit={rechargerProjet}
-        />
-      )}
 
       <ConfirmDialog
         isOpen={!!deleteTarget}

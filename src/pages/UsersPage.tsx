@@ -32,15 +32,17 @@ import { usePermissions } from '../hooks/usePermissions';
 
 function getRoleVariant(role: Role) {
   switch (role) {
-    case 'admin': return 'danger' as const;
-    case 'manager': return 'warning' as const;
-    default: return 'info' as const;
+    case 'super_admin': return 'danger' as const;
+    case 'admin': return 'warning' as const;
+    case 'manager': return 'info' as const;
+    default: return 'muted' as const;
   }
 }
 
 function getRoleLabel(role: Role) {
   switch (role) {
-    case 'admin': return 'Administrateur';
+    case 'super_admin': return 'Super admin';
+    case 'admin': return 'Admin client';
     case 'manager': return 'Responsable';
     default: return 'Membre';
   }

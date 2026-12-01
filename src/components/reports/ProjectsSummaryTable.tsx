@@ -9,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from '../ui/Table';
-import type { Report } from '../../types/models';
+import { reportsProjectsSummary } from '../../mocks/reports';
 
 function getStatusVariant(status: string) {
   switch (status) {
@@ -37,7 +37,7 @@ function getStatusLabel(status: string) {
   }
 }
 
-export function ProjectsSummaryTable({ projects: reportsProjectsSummary }: { projects: Report['projectsSummary'] }) {
+export function ProjectsSummaryTable() {
   return (
     <Card>
       <CardHeader>

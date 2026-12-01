@@ -123,8 +123,10 @@ function getActivityStatusLabel(status: ActivityStatus) {
 
 function getRoleLabel(role: Role) {
   switch (role) {
+    case 'super_admin':
+      return 'Super admin';
     case 'admin':
-      return 'Administrateur';
+      return 'Admin client';
     case 'manager':
       return 'Responsable';
     default:
