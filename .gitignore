@@ -46,3 +46,4 @@ htmlcov/
 
 # Build
 build/
+pnpm-workspace.yaml

@@ -1,90 +1,60 @@
-import { Badge } from '../ui/Badge';
-import { ProgressBar } from '../ui/ProgressBar';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/Card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '../ui/Table';
-import type { Report } from '../../types/models';
+import { FolderKanban } from 'lucide-react';
 
-function getStatusVariant(status: string) {
-  switch (status) {
-    case 'completed':
-      return 'success' as const;
-    case 'active':
-      return 'info' as const;
-    case 'on_hold':
-      return 'warning' as const;
-    default:
-      return 'muted' as const;
-  }
+interface ProjectsSummaryTableProps {
+  projects?: Array<{
+    id?: string | number;
+    name?: string;
+    status?: string;
+    progress?: number;
+    deadline?: string;
+  }>;
 }
 
-function getStatusLabel(status: string) {
-  switch (status) {
-    case 'completed':
-      return 'Terminé';
-    case 'active':
-      return 'En cours';
-    case 'on_hold':
-      return 'En attente';
-    default:
-      return 'Archivé';
-  }
-}
+export function ProjectsSummaryTable({ projects }: ProjectsSummaryTableProps) {
+  // Sécurité : on s'assure que projects est un tableau
+  const safeProjects = Array.isArray(projects) ? projects : [];
 
-export function ProjectsSummaryTable({ projects: reportsProjectsSummary }: { projects: Report['projectsSummary'] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Synthèse par projet</CardTitle>
-        <CardDescription>Progression détaillée de chaque projet</CardDescription>
+        <CardTitle>Résumé des projets</CardTitle>
+        <CardDescription>Détails et avancement</CardDescription>
       </CardHeader>
-      <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeader>Projet</TableHeader>
-                <TableHeader>Progression</TableHeader>
-                <TableHeader>Statut</TableHeader>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {reportsProjectsSummary.map((project) => (
-                <TableRow key={project.id}>
-                  <TableCell className="font-medium">{project.name}</TableCell>
-                  <TableCell className="w-64">
-                    <div className="flex items-center gap-2">
-                      <ProgressBar
-                        value={project.progress}
-                        variant={
-                          project.progress === 100
-                            ? 'success'
-                            : project.progress < 40
-                            ? 'danger'
-                            : 'default'
-                        }
-                      />
-                      <span className="w-10 shrink-0 text-xs text-muted-foreground">
-                        {project.progress}%
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={getStatusVariant(project.status)}>
-                      {getStatusLabel(project.status)}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+      <CardContent>
+        {safeProjects.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
+            <FolderKanban className="mb-2 h-8 w-8 opacity-20" />
+            <p>Aucun projet à afficher.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="text-xs uppercase bg-muted/50 text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3 rounded-tl-lg">Nom du projet</th>
+                  <th className="px-4 py-3">Statut</th>
+                  <th className="px-4 py-3">Progression</th>
+                  <th className="px-4 py-3 rounded-tr-lg">Échéance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {safeProjects.map((project, index) => (
+                  <tr key={project.id || index} className="border-b last:border-0 hover:bg-muted/30">
+                    <td className="px-4 py-3 font-medium">{project.name || 'Sans nom'}</td>
+                    <td className="px-4 py-3">{project.status || '—'}</td>
+                    <td className="px-4 py-3">
+                      {project.progress !== undefined ? `${project.progress}%` : '—'}
+                    </td>
+                    <td className="px-4 py-3">
+                      {project.deadline ? new Date(project.deadline).toLocaleDateString() : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

@@ -2,15 +2,19 @@ import { useState, useEffect } from 'react';
 import { Container } from '../components/ui/Container';
 import { PageHeader } from '../components/ui/PageHeader';
 import { SettingsNav, type SettingsSection } from '../components/settings/SettingsNav';
+import { OrganizationSection } from '../components/settings/OrganizationSection';
 import { ProfileSection } from '../components/settings/ProfileSection';
 import { NotificationsSection } from '../components/settings/NotificationsSection';
 import { SecuritySection } from '../components/settings/SecuritySection';
 import { PreferencesSection } from '../components/settings/PreferencesSection';
 import { IntegrationsSection } from '../components/settings/IntegrationsSection';
 import { Skeleton } from '../components/ui/Skeleton';
+import { useAuth } from '../hooks/useAuth';
 
 export function SettingsPage() {
-  const [active, setActive] = useState<SettingsSection>('profile');
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const [active, setActive] = useState<SettingsSection>(isAdmin ? 'organization' : 'profile');
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -24,7 +28,7 @@ export function SettingsPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[220px_1fr]">
         <aside>
-          <SettingsNav active={active} onChange={setActive} />
+          <SettingsNav active={active} onChange={setActive} isAdmin={isAdmin} />
         </aside>
 
         <div className="min-w-0">
@@ -46,6 +50,7 @@ export function SettingsPage() {
             </div>
           ) : (
             <>
+              {active === 'organization' && isAdmin && <OrganizationSection />}
               {active === 'profile' && <ProfileSection />}
               {active === 'notifications' && <NotificationsSection />}
               {active === 'security' && <SecuritySection />}

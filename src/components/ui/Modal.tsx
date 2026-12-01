@@ -27,7 +27,8 @@ export function Modal({ isOpen, onClose, title, description, children, footer, s
     document.body.style.overflow = 'hidden';
 
     // 2. Focus Trap (Piéger le focus dans la modale)
-    const focusableElements = modalRef.current?.querySelectorAll(
+    const modal = modalRef.current;
+    const focusableElements = modal?.querySelectorAll(
       'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
     );
     
@@ -56,7 +57,6 @@ export function Modal({ isOpen, onClose, title, description, children, footer, s
         }
       };
 
-      const modal = modalRef.current;
       modal?.addEventListener('keydown', handleTab);
       return () => {
         document.removeEventListener('keydown', onKey);

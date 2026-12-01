@@ -19,11 +19,10 @@ import {
 import { ActivitiesFilters, type ViewMode } from '../components/activities/ActivitiesFilters';
 import { ActivityCard } from '../components/activities/ActivityCard';
 import { CreateActivityModal } from '../components/activities/CreateActivityModal';
-import type { Activity, ActivityStatus, Priority, Project } from '../types/models';
-import { Alert } from '../components/ui/Alert';
-import { activityService } from '../services/activityService';
-import { projectService } from '../services/projectService';
-import { ApiError } from '../services/ApiError';
+import { useAuth } from '../hooks/useAuth';
+import type { Activity, ActivityStatus, Priority } from '../types/models';
+import { mockActivities } from '../mocks/activities';
+import { mockProjects } from '../mocks/projects';
 
 function getStatusVariant(status: ActivityStatus) {
   switch (status) {
@@ -53,6 +52,25 @@ function getPriorityLabel(priority: Priority) {
 }
 
 export function ActivitiesPage() {
+  const { user } = useAuth();
+  const isMember = user?.role === 'member';
+
+  const visibleProjects = useMemo(
+    () =>
+      isMember
+        ? mockProjects.filter(
+            (project) =>
+              project.ownerId === user?.id || project.memberIds.includes(user?.id ?? '')
+          )
+        : mockProjects,
+    [isMember, user?.id]
+  );
+
+  const visibleProjectIds = useMemo(
+    () => new Set(visibleProjects.map((project) => project.id)),
+    [visibleProjects]
+  );
+
   const [activities, setActivities] = useState<Activity[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -66,28 +84,18 @@ export function ActivitiesPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Activity | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [error, setError] = useState<string | null>(null);
 
-  // Chargement des activités et des projets visibles (filtres, création, noms de projet).
   useEffect(() => {
-    let annule = false;
-    Promise.all([activityService.listAll(), projectService.listAll()])
-      .then(([listeActivites, listeProjets]) => {
-        if (annule) return;
-        setActivities(listeActivites);
-        setProjects(listeProjets);
-      })
-      .catch((err) => {
-        if (!annule) setError(err instanceof ApiError ? err.message : 'Chargement des activités impossible.');
-      })
-      .finally(() => {
-        if (!annule) setIsLoading(false);
-      });
-    return () => {
-      annule = true;
-    };
-  }, []);
+    const timer = setTimeout(() => {
+      setActivities(
+        isMember
+          ? mockActivities.filter((activity) => visibleProjectIds.has(activity.projectId))
+          : mockActivities
+      );
+      setIsLoading(false);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [isMember, visibleProjectIds]);
 
   const filtered = useMemo(() => {
     let result = [...activities];
@@ -124,46 +132,48 @@ export function ActivitiesPage() {
     return result;
   }, [activities, search, status, priority, projectId, sort]);
 
-  const findProjectName = (id: string) =>
-    activities.find((a) => a.projectId === id)?.projectName ?? projects.find((p) => p.id === id)?.name ?? 'Projet inconnu';
+  const findProjectName = (id: string) => mockProjects.find((p) => p.id === id)?.name ?? 'Projet inconnu';
 
-  // Les erreurs remontent jusqu'au formulaire, qui affiche le message du backend.
-  const handleCreate = async (data: Partial<Activity>) => {
-    const creee = await activityService.create(data);
-    setActivities((prev) => [creee, ...prev]);
+  const handleCreate = (data: Partial<Activity>) => {
+    const newActivity: Activity = {
+      id: `a-${Date.now()}`,
+      title: data.title ?? 'Sans titre',
+      description: data.description,
+      projectId: data.projectId ?? mockProjects[0].id,
+      status: data.status ?? 'todo',
+      priority: data.priority ?? 'medium',
+      progress: 0,
+      dueDate: data.dueDate,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setActivities((prev) => [newActivity, ...prev]);
   };
 
   const handleDeleteConfirm = async () => {
     if (!deleteTarget) return;
     setIsDeleting(true);
-    try {
-      await activityService.remove(deleteTarget.id);
-      setActivities((prev) => prev.filter((a) => a.id !== deleteTarget.id));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Suppression impossible.');
-    } finally {
-      setIsDeleting(false);
-      setDeleteTarget(null);
-    }
+    await new Promise((r) => setTimeout(r, 400));
+    setActivities((prev) => prev.filter((a) => a.id !== deleteTarget.id));
+    setIsDeleting(false);
+    setDeleteTarget(null);
   };
 
   return (
     <Container className="py-6">
       <PageHeader
-        title="Activités"
-        description="Toutes les activités de vos projets."
+        title={isMember ? 'Mes tâches' : 'Activités'}
+        description={
+          isMember
+            ? 'Les tâches liées aux projets auxquels vous participez.'
+            : 'Toutes les activités de vos projets.'
+        }
         actions={
           <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setIsCreateOpen(true)}>
-            Nouvelle activité
+            {isMember ? 'Nouvelle tâche' : 'Nouvelle activité'}
           </Button>
         }
       />
-
-      {error && (
-        <Alert variant="danger" className="mt-6">
-          {error}
-        </Alert>
-      )}
 
       <div className="mt-6">
         <ActivitiesFilters
@@ -173,7 +183,7 @@ export function ActivitiesPage() {
           projectId={projectId} onProjectChange={setProjectId}
           sort={sort} onSortChange={setSort}
           view={view} onViewChange={setView}
-          projects={projects}
+          projects={visibleProjects}
         />
       </div>
 
@@ -207,7 +217,7 @@ export function ActivitiesPage() {
                     <TableCell className="text-sm text-muted-foreground">{findProjectName(activity.projectId)}</TableCell>
                     <TableCell className="w-48">
                       <div className="flex items-center gap-2">
-                        <ProgressBar value={activity.progress} variant={activity.progress === 100 ? 'success' : activity.progress < 40 ? 'danger' : 'default'} />
+                        <ProgressBar value={activity.progress} className="min-w-[4rem]" variant={activity.progress === 100 ? 'success' : activity.progress < 40 ? 'danger' : 'default'} />
                         <span className="w-10 shrink-0 text-xs text-muted-foreground">{activity.progress}%</span>
                       </div>
                     </TableCell>
@@ -230,7 +240,7 @@ export function ActivitiesPage() {
         )}
       </div>
 
-      <CreateActivityModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} onCreate={handleCreate} projects={projects} />
+      <CreateActivityModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} onCreate={handleCreate} projects={visibleProjects} />
       <ConfirmDialog isOpen={!!deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={handleDeleteConfirm} title="Supprimer l'activité ?" description={`L'activité "${deleteTarget?.title}" sera définitivement supprimée.`} confirmLabel="Supprimer" isLoading={isDeleting} />
     </Container>
   );

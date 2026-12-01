@@ -1,9 +1,21 @@
-import { User, Bell, Shield, Sliders, Plug } from 'lucide-react';
+import { User, Bell, Shield, Sliders, Plug, Building2 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
-export type SettingsSection = 'profile' | 'notifications' | 'security' | 'preferences' | 'integrations';
+export type SettingsSection =
+  | 'organization'
+  | 'profile'
+  | 'notifications'
+  | 'security'
+  | 'preferences'
+  | 'integrations';
 
-const SECTIONS: { id: SettingsSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+type Section = {
+  id: SettingsSection;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+};
+
+const BASE_SECTIONS: Section[] = [
   { id: 'profile', label: 'Profil', icon: User },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'security', label: 'Sécurité', icon: Shield },
@@ -11,18 +23,28 @@ const SECTIONS: { id: SettingsSection; label: string; icon: React.ComponentType<
   { id: 'integrations', label: 'Intégrations', icon: Plug },
 ];
 
+const ORGANIZATION_SECTION: Section = {
+  id: 'organization',
+  label: 'Organisation',
+  icon: Building2,
+};
+
 export interface SettingsNavProps {
   active: SettingsSection;
   onChange: (section: SettingsSection) => void;
+  /** Affiche la section de gestion de l'organisation (admin client). */
+  isAdmin?: boolean;
 }
 
-export function SettingsNav({ active, onChange }: SettingsNavProps) {
+export function SettingsNav({ active, onChange, isAdmin = false }: SettingsNavProps) {
+  const sections = isAdmin ? [ORGANIZATION_SECTION, ...BASE_SECTIONS] : BASE_SECTIONS;
+
   return (
     <nav
       className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible"
       aria-label="Sections des paramètres"
     >
-      {SECTIONS.map((section) => (
+      {sections.map((section) => (
         <button
           key={section.id}
           onClick={() => onChange(section.id)}

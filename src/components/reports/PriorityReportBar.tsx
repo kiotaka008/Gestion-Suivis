@@ -3,9 +3,15 @@ import { useMemo } from 'react';
 import { useTheme } from '../../hooks/useTheme';
 import { getChartColors } from '../../utils/chartSetup';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/Card';
-import type { Distribution } from '../../types/models';
 
-export function PriorityReportBar({ data: reportsPriorityDistribution }: { data: Distribution }) {
+interface PriorityReportBarProps {
+  data?: {
+    labels: string[];
+    datasets: Array<{ data: number[] }>;
+  };
+}
+
+export function PriorityReportBar({ data }: PriorityReportBarProps) {
   const { theme } = useTheme();
   const isDark =
     theme === 'dark' ||
@@ -13,15 +19,20 @@ export function PriorityReportBar({ data: reportsPriorityDistribution }: { data:
 
   const colors = useMemo(() => getChartColors(isDark), [isDark]);
 
-  const data = {
-    labels: reportsPriorityDistribution.labels,
+  // Sécurité : si les données sont absentes, on met des tableaux vides
+  const safeData = data || {
+    labels: [],
+    datasets: [{ data: [] }]
+  };
+
+  const chartData = {
+    labels: safeData.labels || [],
     datasets: [
       {
-        label: 'Projets',
-        data: reportsPriorityDistribution.data,
-        backgroundColor: [colors.danger, colors.warning, colors.info, colors.primary],
-        borderRadius: 6,
-        barThickness: 40,
+        label: 'Projets par priorité',
+        data: safeData.datasets?.[0]?.data || [],
+        backgroundColor: [colors.danger, colors.warning, colors.primary, colors.success],
+        borderRadius: 4,
       },
     ],
   };
@@ -30,7 +41,9 @@ export function PriorityReportBar({ data: reportsPriorityDistribution }: { data:
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
-      legend: { display: false },
+      legend: {
+        display: false,
+      },
       tooltip: {
         backgroundColor: isDark ? '#1e293b' : '#ffffff',
         titleColor: colors.textStrong,
@@ -58,11 +71,11 @@ export function PriorityReportBar({ data: reportsPriorityDistribution }: { data:
     <Card>
       <CardHeader>
         <CardTitle>Répartition par priorité</CardTitle>
-        <CardDescription>Ensemble des projets</CardDescription>
+        <CardDescription>Niveau d'urgence des projets</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="h-80">
-          <Bar data={data} options={options} />
+          <Bar data={chartData} options={options} />
         </div>
       </CardContent>
     </Card>

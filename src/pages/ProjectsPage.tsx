@@ -21,10 +21,9 @@ import { ProjectsFilters, type ViewMode } from '../components/projects/ProjectsF
 import { ProjectCard } from '../components/projects/ProjectCard';
 import { CreateProjectModal } from '../components/projects/CreateProjectModal';
 import { SkeletonTable } from '../components/ui/SkeletonTable';
+import { useAuth } from '../hooks/useAuth';
 import type { Project, ProjectStatus, Priority } from '../types/models';
-import { Alert } from '../components/ui/Alert';
-import { projectService } from '../services/projectService';
-import { ApiError } from '../services/ApiError';
+import { mockProjects } from '../mocks/projects';
 
 function getStatusVariant(status: ProjectStatus) {
   switch (status) {
@@ -67,6 +66,8 @@ function getPriorityLabel(priority: Priority) {
 
 export function ProjectsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isMember = user?.role === 'member';
   const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -79,26 +80,22 @@ export function ProjectsPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  // Chargement des projets visibles par l'utilisateur connecté.
+  // Simulation du chargement initial (à remplacer par l'appel API)
   useEffect(() => {
-    let annule = false;
-    projectService
-      .listAll()
-      .then((liste) => {
-        if (!annule) setProjects(liste);
-      })
-      .catch((err) => {
-        if (!annule) setError(err instanceof ApiError ? err.message : 'Chargement des projets impossible.');
-      })
-      .finally(() => {
-        if (!annule) setIsLoading(false);
-      });
-    return () => {
-      annule = true;
-    };
-  }, []);
+    const timer = setTimeout(() => {
+      const visibleProjects = isMember
+        ? mockProjects.filter(
+            (project) =>
+              project.ownerId === user?.id || project.memberIds.includes(user?.id ?? '')
+          )
+        : mockProjects;
+      setProjects(visibleProjects);
+      setIsLoading(false);
+    }, 800); // Simule un délai de 800ms
+
+    return () => clearTimeout(timer);
+  }, [isMember, user?.id]);
 
   const filtered = useMemo(() => {
     let result = [...projects];
@@ -148,46 +145,52 @@ export function ProjectsPage() {
     return result;
   }, [projects, search, status, priority, sort]);
 
-  // Les erreurs remontent jusqu'au formulaire, qui affiche le message du backend.
-  const handleCreate = async (data: Partial<Project>) => {
-    const cree = await projectService.create(data);
-    setProjects((prev) => [cree, ...prev]);
+  const handleCreate = (data: Partial<Project>) => {
+    const newProject: Project = {
+      id: `p-${Date.now()}`,
+      name: data.name ?? 'Sans titre',
+      description: data.description,
+      status: data.status ?? 'active',
+      priority: data.priority ?? 'medium',
+      progress: 0,
+      ownerId: 'u-001',
+      memberIds: ['u-001'],
+      dueDate: data.dueDate,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setProjects((prev) => [newProject, ...prev]);
   };
 
   const handleDeleteConfirm = async () => {
     if (!deleteTarget) return;
     setIsDeleting(true);
-    try {
-      await projectService.remove(deleteTarget.id);
-      setProjects((prev) => prev.filter((p) => p.id !== deleteTarget.id));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Suppression impossible.');
-    } finally {
-      setIsDeleting(false);
-      setDeleteTarget(null);
-    }
+    await new Promise((r) => setTimeout(r, 400));
+    setProjects((prev) => prev.filter((p) => p.id !== deleteTarget.id));
+    setIsDeleting(false);
+    setDeleteTarget(null);
   };
 
   return (
     <Container className="py-6">
       <PageHeader
-        title="Projets"
-        description="Gérez tous vos projets en un seul endroit."
+        title={isMember ? 'Mes projets' : 'Projets'}
+        description={
+          isMember
+            ? 'Les projets auxquels vous participez.'
+            : 'Gérez tous vos projets en un seul endroit.'
+        }
         actions={
-          <Button
-            leftIcon={<Plus className="h-4 w-4" />}
-            onClick={() => setIsCreateOpen(true)}
-          >
-            Nouveau projet
-          </Button>
+          isMember ? undefined : (
+            <Button
+              leftIcon={<Plus className="h-4 w-4" />}
+              onClick={() => setIsCreateOpen(true)}
+            >
+              Nouveau projet
+            </Button>
+          )
         }
       />
-
-      {error && (
-        <Alert variant="danger" className="mt-6">
-          {error}
-        </Alert>
-      )}
 
       <div className="mt-6">
         <ProjectsFilters
@@ -213,14 +216,20 @@ export function ProjectsPage() {
           <EmptyState
             icon={<FolderKanban className="h-6 w-6" />}
             title="Aucun projet trouvé"
-            description="Ajustez vos filtres ou créez un nouveau projet."
+            description={
+              isMember
+                ? "Vous n'êtes encore rattaché à aucun projet."
+                : 'Ajustez vos filtres ou créez un nouveau projet.'
+            }
             action={
-              <Button
-                leftIcon={<Plus className="h-4 w-4" />}
-                onClick={() => setIsCreateOpen(true)}
-              >
-                Créer un projet
-              </Button>
+              isMember ? undefined : (
+                <Button
+                  leftIcon={<Plus className="h-4 w-4" />}
+                  onClick={() => setIsCreateOpen(true)}
+                >
+                  Créer un projet
+                </Button>
+              )
             }
           />
         ) : view === 'table' ? (
@@ -266,6 +275,7 @@ export function ProjectsPage() {
                       <div className="flex items-center gap-2">
                         <ProgressBar
                           value={project.progress}
+                          className="min-w-[4rem]"
                           variant={
                             project.progress === 100
                               ? 'success'
@@ -309,7 +319,7 @@ export function ProjectsPage() {
                 key={project.id}
                 project={project}
                 onView={(p) => navigate(`/projects/${p.id}`)}
-                onDelete={(p) => setDeleteTarget(p)}
+                onDelete={isMember ? undefined : (p) => setDeleteTarget(p)}
               />
             ))}
           </div>

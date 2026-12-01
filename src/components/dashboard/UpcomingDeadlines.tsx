@@ -1,74 +1,59 @@
-import { Calendar, Flag } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/Card';
-import { Badge } from '../ui/Badge';
-import type { Priority } from '../../types/models';
-import type { Project } from '../../types/models';
+import { Calendar, ArrowRight, AlertCircle } from 'lucide-react';
+import { ROUTES } from '../../constants/routes';
 
-function getPriorityVariant(priority: Priority) {
-  switch (priority) {
-    case 'urgent':
-      return 'danger' as const;
-    case 'high':
-      return 'warning' as const;
-    case 'medium':
-      return 'info' as const;
-    default:
-      return 'muted' as const;
-  }
+interface UpcomingDeadlinesProps {
+  projects?: Array<{
+    id: string | number;
+    name: string;
+    deadline?: string;
+  }>;
 }
 
-function getPriorityLabel(priority: Priority) {
-  switch (priority) {
-    case 'urgent':
-      return 'Urgent';
-    case 'high':
-      return 'Haute';
-    case 'medium':
-      return 'Moyenne';
-    default:
-      return 'Basse';
-  }
-}
-
-function formatDate(date?: string) {
-  if (!date) return '—';
-  const d = new Date(date);
-  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
-}
-
-export function UpcomingDeadlines({ projects }: { projects: Project[] }) {
-  const upcoming = [...projects]
-    .filter((p) => p.dueDate && p.status !== 'completed' && p.status !== 'archived')
-    .sort((a, b) => new Date(a.dueDate!).getTime() - new Date(b.dueDate!).getTime())
-    .slice(0, 4);
+export function UpcomingDeadlines({ projects }: UpcomingDeadlinesProps) {
+  // Sécurité : si projects n'est pas un tableau, on le remplace par un tableau vide
+  const safeProjects = Array.isArray(projects) ? projects : [];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Échéances à venir</CardTitle>
-        <CardDescription>Prochaines dates limites</CardDescription>
+    <Card className="h-full">
+      <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <div>
+          <CardTitle>Échéances à venir</CardTitle>
+          <CardDescription>Projets arrivant à terme</CardDescription>
+        </div>
+        <Link 
+          to={ROUTES.PROJECTS} 
+          className="text-sm font-medium text-primary hover:underline flex items-center gap-1"
+        >
+          Voir tout <ArrowRight className="h-4 w-4" />
+        </Link>
       </CardHeader>
-      <CardContent className="space-y-3">
-        {upcoming.map((project) => (
-          <div
-            key={project.id}
-            className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
-          >
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-foreground">
-                {project.name}
-              </p>
-              <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                <Calendar className="h-3 w-3" />
-                <span>{formatDate(project.dueDate)}</span>
-              </div>
-            </div>
-            <Badge variant={getPriorityVariant(project.priority)}>
-              <Flag className="mr-1 h-3 w-3" />
-              {getPriorityLabel(project.priority)}
-            </Badge>
+      <CardContent>
+        {safeProjects.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
+            <Calendar className="mb-2 h-8 w-8 opacity-20" />
+            <p>Aucune échéance à venir.</p>
           </div>
-        ))}
+        ) : (
+          <div className="space-y-4">
+            {safeProjects.map((project) => (
+              <div key={project.id} className="flex items-start gap-3">
+                <div className="mt-0.5 rounded-full bg-warning/10 p-1.5 text-warning">
+                  <AlertCircle className="h-4 w-4" />
+                </div>
+                <div className="flex-1 space-y-1">
+                  <p className="text-sm font-medium leading-none">
+                    {project.name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Échéance : {project.deadline ? new Date(project.deadline).toLocaleDateString() : 'Non définie'}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </CardContent>
     </Card>
   );

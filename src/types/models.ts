@@ -1,4 +1,14 @@
-export type Role = 'admin' | 'manager' | 'member';
+/**
+ * Rôles de la plateforme SaaS :
+ * - super_admin : équipe ALTIORA-PREST (éditeur du SaaS)
+ * - admin       : administrateur de l'entreprise cliente (abonné)
+ * - manager     : responsable d'équipe côté client
+ * - member      : collaborateur / membre côté client
+ */
+export type Role = 'super_admin' | 'admin' | 'manager' | 'member';
+
+export type PlanId = 'starter' | 'pro' | 'enterprise';
+export type OrganizationStatus = 'active' | 'trial' | 'suspended';
 
 export type ProjectStatus = 'active' | 'on_hold' | 'completed' | 'archived';
 export type ActivityStatus = 'todo' | 'in_progress' | 'done' | 'blocked';
@@ -13,7 +23,47 @@ export interface User {
   isActive: boolean;
   createdAt: string;
   organizationId?: string;
+  organizationName?: string;
+  plan?: PlanId;
   lastLoginAt?: string;
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  slug: string;
+  plan: PlanId;
+  status: OrganizationStatus;
+  seats: number;
+  seatsUsed: number;
+  mrr: number;
+  ownerName: string;
+  ownerEmail: string;
+  country: string;
+  createdAt: string;
+  renewalDate: string;
+}
+
+export type InvoiceStatus = 'paid' | 'pending' | 'failed';
+
+export interface Invoice {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  plan: PlanId;
+  amount: number;
+  status: InvoiceStatus;
+  issuedAt: string;
+  dueAt: string;
+}
+
+export interface PlatformUser {
+  id: string;
+  name: string;
+  email: string;
+  role: 'super_admin' | 'support' | 'finance';
+  isActive: boolean;
+  lastActiveAt: string;
 }
 
 export interface Project {
@@ -29,7 +79,6 @@ export interface Project {
   members?: User[];
   startDate?: string;
   dueDate?: string;
-  isOverdue?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -37,7 +86,6 @@ export interface Project {
 export interface Activity {
   id: string;
   projectId: string;
-  projectName?: string;
   title: string;
   description?: string;
   status: ActivityStatus;
@@ -45,69 +93,16 @@ export interface Activity {
   progress: number;
   assigneeId?: string;
   assignee?: User;
-  startDate?: string;
   dueDate?: string;
-  isOverdue?: boolean;
-  completedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
 
-export type NotificationType = 'project' | 'activity' | 'comment' | 'deadline' | 'ai' | 'user';
-
 export interface Notification {
   id: string;
-  type: NotificationType;
+  type: 'project' | 'activity' | 'comment' | 'deadline' | 'ai' | 'user';
   title: string;
   message?: string;
   isRead: boolean;
   createdAt: string;
-}
-
-/** Séries de graphique : { labels, datasets: [{ label, data }] }. */
-export interface ChartSeries {
-  labels: string[];
-  datasets: { label: string; data: number[] }[];
-}
-
-/** Répartition simple : { labels, data }. */
-export interface Distribution {
-  labels: string[];
-  data: number[];
-}
-
-/** Réponse de GET /api/dashboard/stats. */
-export interface DashboardStats {
-  totalProjects: number;
-  activeProjects: number;
-  completedProjects: number;
-  overdueProjects: number;
-  totalActivities: number;
-  completedActivities: number;
-  overdueActivities: number;
-  monthlyEvolution: ChartSeries;
-  statusDistribution: Distribution;
-  tasksPerWeek: ChartSeries;
-  upcomingDeadlines: Project[];
-  recentActivities: Activity[];
-}
-
-/** Réponse de GET /api/reports/overview. */
-export interface Report {
-  scope: { type: string; id?: string; name?: string | null };
-  period: { code: string; from: string; to: string };
-  totalActivities: number;
-  completedActivities: number;
-  inProgressActivities: number;
-  todoActivities: number;
-  overdueActivities: number;
-  completionRate: number;
-  overdueRate: number;
-  averageCompletionDays?: number;
-  totalProjects: number;
-  overdueProjects: number;
-  monthlyEvolution: ChartSeries;
-  statusDistribution: Distribution;
-  priorityDistribution: Distribution;
-  projectsSummary: { id: string; name: string; progress: number; status: ProjectStatus }[];
 }

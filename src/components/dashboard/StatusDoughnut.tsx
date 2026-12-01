@@ -3,26 +3,36 @@ import { useMemo } from 'react';
 import { useTheme } from '../../hooks/useTheme';
 import { getChartColors } from '../../utils/chartSetup';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/Card';
-import type { Distribution } from '../../types/models';
 
-export function StatusDoughnut({ statusDistribution }: { statusDistribution: Distribution }) {
+interface StatusDoughnutProps {
+  statusData?: {
+    labels: string[];
+    datasets: Array<{ data: number[] }>;
+  };
+}
+
+export function StatusDoughnut({ statusData }: StatusDoughnutProps) {
   const { theme } = useTheme();
   const isDark =
     theme === 'dark' ||
     (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
   const colors = useMemo(() => getChartColors(isDark), [isDark]);
-  const total = statusDistribution.data.reduce((a, b) => a + b, 0);
+
+  // Sécurité : si les données sont vides, on met un tableau par défaut
+  const safeData = statusData || {
+    labels: ['Aucune donnée'],
+    datasets: [{ data: [1] }]
+  };
 
   const data = {
-    labels: statusDistribution.labels,
+    labels: safeData.labels || [],
     datasets: [
       {
-        data: statusDistribution.data,
-        backgroundColor: [colors.info, colors.success, colors.warning, colors.danger, '#94a3b8'],
+        data: safeData.datasets?.[0]?.data || [],
+        backgroundColor: [colors.primary, colors.success, colors.warning, colors.danger],
         borderColor: isDark ? '#1e293b' : '#ffffff',
-        borderWidth: 3,
-        hoverOffset: 8,
+        borderWidth: 2,
       },
     ],
   };
@@ -38,7 +48,7 @@ export function StatusDoughnut({ statusDistribution }: { statusDistribution: Dis
           color: colors.text,
           usePointStyle: true,
           pointStyle: 'circle' as const,
-          padding: 16,
+          padding: 20,
           font: { size: 12 },
         },
       },
@@ -50,10 +60,6 @@ export function StatusDoughnut({ statusDistribution }: { statusDistribution: Dis
         borderWidth: 1,
         padding: 12,
         cornerRadius: 8,
-        callbacks: {
-          label: (ctx: { label: string; parsed: number }) =>
-            ` ${ctx.label} : ${ctx.parsed} (${Math.round((ctx.parsed / total) * 100)}%)`,
-        },
       },
     },
   };
@@ -61,16 +67,12 @@ export function StatusDoughnut({ statusDistribution }: { statusDistribution: Dis
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Répartition</CardTitle>
-        <CardDescription>Par statut</CardDescription>
+        <CardTitle>Répartition des statuts</CardTitle>
+        <CardDescription>Projets par état d'avancement</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="relative h-72">
+        <div className="h-72">
           <Doughnut data={data} options={options} />
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-3xl font-bold text-foreground">{total}</span>
-            <span className="text-xs text-muted-foreground">projets</span>
-          </div>
         </div>
       </CardContent>
     </Card>

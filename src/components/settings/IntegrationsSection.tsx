@@ -76,7 +76,7 @@ export function IntegrationsSection() {
       <div>
         <h2 className="text-lg font-semibold text-foreground">Intégrations</h2>
         <p className="text-sm text-muted-foreground">
-          Connectez vos outils préférés à ProjectManager.
+          Connectez vos outils préférés à ALTIORA-PREST.
         </p>
       </div>
 
