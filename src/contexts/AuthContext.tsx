@@ -35,11 +35,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(res.user);
   }, []);
 
-  const loginWithGoogle = useCallback(async (credential: string, organization?: string) => {
-    const res = await authService.loginWithGoogle(credential, organization);
-    setUser(res.user);
-  }, []);
-
   const logout = useCallback(async () => {
     try {
       await authService.logout();
@@ -55,7 +50,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         isAuthenticated: !!user,
         login,
-        loginWithGoogle,
         setUser,
         logout,
         refresh,

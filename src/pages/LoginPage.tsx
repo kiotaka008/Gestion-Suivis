@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, Link } from 'react-router-dom';
 import { Mail, Lock, ArrowRight, Shield, Building2 } from 'lucide-react';
 import { Input } from '../components/ui/Input';
@@ -9,7 +9,6 @@ import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { useAuth } from '../hooks/useAuth';
 import { ROUTES } from '../constants/routes';
 import { ApiError } from '../services/ApiError';
-import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
 import { BrandLogo } from '../components/brand/BrandLogo';
 import { APP_NAME } from '../constants/brand';
 import { getHomeRoute } from '../utils/permissions';
@@ -34,7 +33,7 @@ function FeatureChip({ icon, title, subtitle }: { icon: React.ReactNode; title: 
 }
 
 export function LoginPage() {
-  const { login, loginWithGoogle, isAuthenticated, isLoading, user } = useAuth();
+  const { login, isAuthenticated, isLoading, user } = useAuth();
   const location = useLocation();
   const state = location.state as LocationState | null;
 
@@ -46,34 +45,12 @@ export function LoginPage() {
   // Affiché seulement si l'email existe dans plusieurs organisations (réponse 422 sur « organization »).
   const [organization, setOrganization] = useState('');
   const [needsOrganization, setNeedsOrganization] = useState(false);
-  const [pendingGoogleCredential, setPendingGoogleCredential] = useState<string | null>(null);
-
-  const gererErreur = useCallback((err: unknown) => {
+  const gererErreur = (err: unknown) => {
     if (err instanceof ApiError && err.validation?.some((v) => v.field === 'organization')) {
       setNeedsOrganization(true);
     }
     setError(err instanceof ApiError ? err.message : 'Une erreur est survenue.');
-  }, []);
-
-  const onGoogleCredential = useCallback(
-    async (credential: string) => {
-      setError(null);
-      setIsSubmitting(true);
-      try {
-        await loginWithGoogle(credential, organization.trim() || undefined);
-        setPendingGoogleCredential(null);
-      } catch (err) {
-        // Jeton conservé : il pourra être renvoyé avec l'organisation si elle est demandée.
-        setPendingGoogleCredential(credential);
-        gererErreur(err);
-      } finally {
-        setIsSubmitting(false);
-      }
-    },
-    [loginWithGoogle, organization, gererErreur]
-  );
-
-  const onGoogleError = useCallback((message: string) => setError(message), []);
+  };
 
   if (isLoading) {
     return (
@@ -91,12 +68,6 @@ export function LoginPage() {
     e.preventDefault();
     setError(null);
     setIsSubmitting(true);
-    // Connexion Google en attente d'organisation : on renvoie le même jeton avec l'organisation.
-    if (pendingGoogleCredential && !password) {
-      setIsSubmitting(false);
-      await onGoogleCredential(pendingGoogleCredential);
-      return;
-    }
     try {
       await login({ email: email.trim(), password, organization: organization.trim() || undefined, remember });
       // La redirection suit la mise à jour de l'utilisateur (voir isAuthenticated ci-dessus).
@@ -272,14 +243,6 @@ export function LoginPage() {
                 )}
               </button>
             </form>
-
-            <div className="my-6 flex items-center gap-3">
-              <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
-              <span className="text-xs font-medium uppercase tracking-wider text-slate-400">ou</span>
-              <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
-            </div>
-
-            <GoogleSignInButton onCredential={onGoogleCredential} onError={onGoogleError} />
 
             <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
               Pas encore de compte ?{' '}

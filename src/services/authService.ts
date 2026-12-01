@@ -34,25 +34,9 @@ export interface RegisterPayload {
   organization?: string;
 }
 
-export interface GoogleConfig {
-  enabled: boolean;
-  clientId: string;
-}
-
 export const authService = {
   async login(payload: LoginPayload): Promise<LoginResponse> {
     const { data } = await api.post<LoginResponse>('/auth/login', payload);
-    return data;
-  },
-
-  /** Connexion avec le jeton d'identité renvoyé par Google Identity Services. */
-  async loginWithGoogle(credential: string, organization?: string): Promise<LoginResponse> {
-    const { data } = await api.post<LoginResponse>('/auth/google', { credential, organization });
-    return data;
-  },
-
-  async googleConfig(): Promise<GoogleConfig> {
-    const { data } = await api.get<GoogleConfig>('/auth/google/config');
     return data;
   },
 

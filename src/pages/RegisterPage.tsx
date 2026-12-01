@@ -9,7 +9,6 @@ import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { useAuth } from '../hooks/useAuth';
 import { ROUTES } from '../constants/routes';
 import { ApiError } from '../services/ApiError';
-import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
 import { authService, type AuthConfig } from '../services/authService';
 import { BrandLogo } from '../components/brand/BrandLogo';
 import { APP_NAME } from '../constants/brand';
@@ -31,7 +30,7 @@ function FeatureChip({ icon, title, subtitle }: { icon: React.ReactNode; title: 
 }
 
 export function RegisterPage() {
-  const { isAuthenticated, isLoading, login, loginWithGoogle, user } = useAuth();
+  const { isAuthenticated, isLoading, login, user } = useAuth();
   const navigate = useNavigate();
 
   const [name, setName] = useState('');
@@ -67,17 +66,6 @@ export function RegisterPage() {
 
   const gererErreur = (err: unknown) => {
     setError(err instanceof ApiError ? err.message : 'Une erreur est survenue.');
-  };
-
-  // Inscription avec Google : le backend crée le compte si l'inscription libre est ouverte.
-  const onGoogleCredential = async (credential: string) => {
-    setError(null);
-    try {
-      await loginWithGoogle(credential, organization.trim() || undefined);
-      navigate(ROUTES.DASHBOARD, { replace: true });
-    } catch (err) {
-      gererErreur(err);
-    }
   };
 
   if (isLoading) {
@@ -352,14 +340,6 @@ export function RegisterPage() {
                 )}
               </button>
             </form>
-
-            <div className="my-6 flex items-center gap-3">
-              <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
-              <span className="text-xs font-medium uppercase tracking-wider text-slate-400">ou</span>
-              <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
-            </div>
-
-            <GoogleSignInButton onCredential={onGoogleCredential} onError={setError} />
 
             <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
               Déjà un compte ?{' '}

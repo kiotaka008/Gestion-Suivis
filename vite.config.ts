@@ -24,6 +24,7 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       globals: true,
       setupFiles: './src/tests/setup.ts',
+      maxWorkers: 1,
     },
   };
 });

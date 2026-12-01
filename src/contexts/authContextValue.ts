@@ -7,7 +7,6 @@ export interface AuthContextValue {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (payload: LoginPayload) => Promise<void>;
-  loginWithGoogle: (credential: string, organization?: string) => Promise<void>;
   /** Met à jour l'utilisateur affiché (ex. après modification du profil). */
   setUser: (user: User) => void;
   logout: () => Promise<void>;

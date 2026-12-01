@@ -5,7 +5,7 @@ tels que livrés par leurs responsables).
 
 État des corrections :
 - **Backend** : corrigé pour être compatible avec le frontend et le service IA (section 1).
-- **Frontend** : les 17 points de la section 2 ont été **corrigés** à la demande du chef de projet
+- **Frontend** : les points de la section 2 ont été **corrigés** à la demande du chef de projet
   (toutes les pages branchées sur le backend, dont les boutons « ajouter »). Vérifié dans le
   navigateur : 20 vérifications sur 20, inscription comprise.
 - **Service IA** : les 8 points de la section 3 ont été **corrigés** (78 tests réussis). Chat,
@@ -22,7 +22,7 @@ ou trompeuse), **Mineur** (qualité, confort, documentation).
 | Problème de connexion | Correction dans le backend |
 |---|---|
 | Le frontend vise deux ports différents : `.env.example` appelle `http://localhost:3000/api`, le proxy de `vite.config.ts` envoie `/api` vers `http://localhost:8080`. | L'API écoute sur **3000** (port principal) **et 8080** (`SERVER_SECONDARY_PORTS`, défaut `8080`). Les deux réglages du frontend fonctionnent. |
-| Le frontend ne lit pas le jeton CSRF. | Connexion, déconnexion, inscription et connexion Google sont exemptées du jeton CSRF : les seuls appels faits par le frontend de `b290fff` (`/auth/login`, `/auth/me`, `/auth/logout`) passent même sans jeton. |
+| Le frontend ne lit pas le jeton CSRF. | Connexion, déconnexion et inscription sont exemptées du jeton CSRF : les seuls appels faits par le frontend de `b290fff` (`/auth/login`, `/auth/me`, `/auth/logout`) passent même sans jeton. |
 | Appel cross-origin avec cookies (5173 → 3000). | CORS autorise `http://localhost:5173` avec cookies ; cookie de session `SameSite=Lax` (5173 et 3000 sont le même site). |
 | Le tri des projets par progression (`sortBy=progress`) était refusé. | Accepté (`progress` / `avancement`). |
 | Inscription : un identifiant d'organisation mal tapé donnait « Aucune organisation n'est disponible ». | Message corrigé : « Organisation introuvable : vérifiez son identifiant. » |
@@ -45,8 +45,7 @@ Ce qui a été fait : services d'API pour toutes les ressources, proxy Vite `/ap
 (jeton CSRF envoyé automatiquement), routes protégées, vraie déconnexion, champ « Organisation »
 à la connexion et à l'inscription, mot de passe initial à la création d'utilisateur, messages
 d'erreur du backend affichés, assistant IA relié avec conservation de la conversation, 5ᵉ couleur
-pour le statut archivé, `models.ts` réparé, configuration Vitest rétablie, ESLint sans erreur,
-bouton de connexion Google (actif dès que `GOOGLE_CLIENT_ID` est configuré).
+pour le statut archivé, `models.ts` réparé, configuration Vitest rétablie et ESLint sans erreur.
 
 ### Bloquants
 
@@ -119,11 +118,6 @@ bouton de connexion Google (actif dès que `GOOGLE_CLIENT_ID` est configuré).
     composant dans le même fichier (`react-refresh/only-export-components`) ;
     `useMediaQuery.ts` appelle `setState` directement dans un effet ; `Modal.tsx` lit
     `modalRef.current` dans le nettoyage de l'effet.
-17. **Connexion Google** absente du frontend ; le backend est prêt (`GET /api/auth/google/config`,
-    `POST /api/auth/google` avec le `credential` de Google Identity Services). Il faut un
-    « ID client OAuth » (type Application Web, origine `http://localhost:5173`) à mettre dans
-    `GOOGLE_CLIENT_ID` côté backend.
-
 ---
 
 ## 3. Service IA (FastAPI) — bugs trouvés dans `b290fff` (tous corrigés depuis)

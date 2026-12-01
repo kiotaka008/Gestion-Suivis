@@ -6,12 +6,17 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-os.environ.setdefault("INTERNAL_API_KEY", "test-internal-key-1234567890")
-os.environ.setdefault("GROQ_API_KEY", "test-groq-key-1234567890")
-os.environ.setdefault("GROQ_MODEL", "llama-3.3-70b-versatile")
-os.environ.setdefault("ENVIRONMENT", "development")
-os.environ.setdefault("DEBUG", "true")
-os.environ.setdefault("LOG_LEVEL", "WARNING")
+os.environ.update(
+    {
+        "INTERNAL_API_KEY": "test-internal-key-1234567890",
+        "GROQ_API_KEY": "test-groq-key-1234567890",
+        "GROQ_MODEL": "llama-3.3-70b-versatile",
+        "USE_MOCK": "false",
+        "ENVIRONMENT": "development",
+        "DEBUG": "true",
+        "LOG_LEVEL": "WARNING",
+    }
+)
 
 
 @pytest.fixture(scope="session")

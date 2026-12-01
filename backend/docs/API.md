@@ -15,8 +15,7 @@ Variables d'environnement (aucune n'est obligatoire pour démarrer, sauf la base
 | `JWT_EXPIRATION_MINUTES` | durée du jeton (5-1440) | 60 |
 | `COOKIE_SECURE` | `true` en HTTPS (production) | `false` |
 | `CORS_ALLOWED_ORIGINS` | origines supplémentaires, séparées par des virgules | — (5173 et 3000 toujours autorisés) |
-| `AUTH_REGISTRATION_ENABLED` | ouvre `POST /api/auth/register` (et la création de compte à la 1re connexion Google) | `false` |
-| `GOOGLE_CLIENT_ID` | identifiant client OAuth « Application Web » pour « Se connecter avec Google » | absent → connexion Google désactivée |
+| `AUTH_REGISTRATION_ENABLED` | ouvre `POST /api/auth/register` | `false` |
 | `SERVER_PORT` | port de l'API | `3000` |
 | `AI_SERVICE_URL` | adresse du service FastAPI | absent → IA « indisponible » |
 | `AI_INTERNAL_API_KEY` | clé `X-Internal-API-Key` (16 caractères min.) | absent → IA « indisponible » |
@@ -98,8 +97,6 @@ Légende frontend : **U** utilisé par React, **D** défini dans un service Reac
 | Méthode | URL | Corps | Réponse | Rôles | Front |
 |---|---|---|---|---|---|
 | POST | `/login` | `{ email, password, organization? }` | 200 `{ user }` + cookie ; 401 ; 422 (`organization` requis si l'email existe dans plusieurs organisations) | public | U |
-| POST | `/google` | `{ credential, organization? }` (jeton d'identité Google Identity Services) | 200 `{ user }` + cookie ; 401 ; 403 si non configuré ; 422 | public | U |
-| GET | `/google/config` | — | `{ enabled, clientId }` | public | U |
 | POST | `/logout` | — | 204, cookie effacé | public | U |
 | GET | `/me` | — | 200 `User` ; 401 | connecté | U |
 | GET | `/csrf` | — | 204 + cookie `XSRF-TOKEN` | public | N |
@@ -228,19 +225,6 @@ curl -H "Authorization: Bearer <jeton>" http://localhost:3000/api/suivi/taches-n
 - Routes protégées (`ProtectedRoute`), déconnexion réelle depuis l'en-tête, messages d'erreur
   du backend affichés tels quels, champ « Organisation » proposé quand la connexion le demande.
 - Restent côté frontend : `src/mocks/aiMessages.ts` (type des messages et questions suggérées).
-
-## 7. Connexion avec Google
-
-1. Google Cloud Console → *API et services* → *Identifiants* → *Créer un ID client OAuth*,
-   type **Application Web**, origine JavaScript autorisée : `http://localhost:5173`
-   (ajouter l'URL de production le moment venu).
-2. Copier l'identifiant client dans `backend/.env` : `GOOGLE_CLIENT_ID=...apps.googleusercontent.com`.
-3. Le frontend lit cette valeur via `GET /api/auth/google/config` et affiche le bouton Google ;
-   le jeton reçu de Google est envoyé à `POST /api/auth/google`, vérifié par le backend
-   (signature, émetteur, audience, expiration, email vérifié), puis le cookie de session est posé.
-
-L'email Google doit correspondre à un compte actif. Sans compte, la connexion est refusée,
-sauf si `AUTH_REGISTRATION_ENABLED=true` : un compte `member` est alors créé.
 
 ## Compte, organisation et console éditeur
 

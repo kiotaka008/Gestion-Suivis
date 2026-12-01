@@ -87,7 +87,7 @@ public class LimiteurConnexion {
     /**
      * Refuse la tentative si l'adresse IP ou l'email a dépassé sa limite.
      *
-     * @param email email saisi (peut être {@code null}, ex. connexion Google avant vérification)
+     * @param email email saisi, ou {@code null} lorsqu'aucune adresse vérifiée n'est disponible
      * @throws TropDeTentativesException avec le délai avant le prochain essai possible
      */
     public void verifier(String email, String ip) {
