@@ -3,9 +3,18 @@ import { useMemo } from 'react';
 import { useTheme } from '../../hooks/useTheme';
 import { getChartColors } from '../../utils/chartSetup';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/Card';
-import type { ChartSeries } from '../../types/models';
 
-export function ProjectsChart({ monthlyEvolution }: { monthlyEvolution: ChartSeries }) {
+// On définit un type local pour éviter les conflits avec types/models.ts
+interface ChartSeries {
+  labels: string[];
+  datasets: Array<{ data: number[] }>;
+}
+
+interface ProjectsChartProps {
+  monthlyEvolution?: ChartSeries;
+}
+
+export function ProjectsChart({ monthlyEvolution }: ProjectsChartProps) {
   const { theme } = useTheme();
   const isDark =
     theme === 'dark' ||
@@ -13,12 +22,22 @@ export function ProjectsChart({ monthlyEvolution }: { monthlyEvolution: ChartSer
 
   const colors = useMemo(() => getChartColors(isDark), [isDark]);
 
+  // Sécurité : si les données ne sont pas encore chargées, on met des tableaux vides
+  const safeData = monthlyEvolution || {
+    labels: [],
+    datasets: [
+      { data: [] },
+      { data: [] },
+      { data: [] }
+    ]
+  };
+
   const data = {
-    labels: monthlyEvolution.labels,
+    labels: safeData.labels || [],
     datasets: [
       {
         label: 'Total',
-        data: monthlyEvolution.datasets[0].data,
+        data: safeData.datasets?.[0]?.data || [],
         borderColor: colors.primary,
         backgroundColor: `${colors.primary}20`,
         tension: 0.4,
@@ -31,7 +50,7 @@ export function ProjectsChart({ monthlyEvolution }: { monthlyEvolution: ChartSer
       },
       {
         label: 'En cours',
-        data: monthlyEvolution.datasets[1].data,
+        data: safeData.datasets?.[1]?.data || [],
         borderColor: colors.success,
         backgroundColor: 'transparent',
         tension: 0.4,
@@ -43,7 +62,7 @@ export function ProjectsChart({ monthlyEvolution }: { monthlyEvolution: ChartSer
       },
       {
         label: 'Terminés',
-        data: monthlyEvolution.datasets[2].data,
+        data: safeData.datasets?.[2]?.data || [],
         borderColor: colors.warning,
         backgroundColor: 'transparent',
         tension: 0.4,

@@ -13,15 +13,17 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { SkeletonTable } from '../components/ui/SkeletonTable';
 import { reportService } from '../services/reportService';
 import { ApiError } from '../services/ApiError';
-import type { Report } from '../types/models';
 
-function pourcentage(valeur: number) {
+// Sécurité ajoutée : la valeur peut être undefined ou null
+function pourcentage(valeur?: number | null) {
+  if (valeur == null || isNaN(valeur)) return '0%';
   return `${Number.isInteger(valeur) ? valeur : valeur.toFixed(1)}%`;
 }
 
 export function ReportsPage() {
   const [period, setPeriod] = useState<ReportPeriod>('6m');
-  const [report, setReport] = useState<Report | null>(null);
+  // On retire le type Report (qui n'existe pas) et on met "any" 
+  const [report, setReport] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 

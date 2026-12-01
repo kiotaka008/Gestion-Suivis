@@ -1,77 +1,61 @@
-import { CheckCircle2, Clock, AlertCircle, Circle } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/Card';
-import { Badge } from '../ui/Badge';
-import type { Activity, ActivityStatus } from '../../types/models';
+import { Activity, ArrowRight } from 'lucide-react';
+import { ROUTES } from '../../constants/routes';
 
-function getStatusIcon(status: ActivityStatus) {
-  switch (status) {
-    case 'done':
-      return <CheckCircle2 className="h-4 w-4 text-success" />;
-    case 'in_progress':
-      return <Clock className="h-4 w-4 text-info" />;
-    case 'blocked':
-      return <AlertCircle className="h-4 w-4 text-danger" />;
-    default:
-      return <Circle className="h-4 w-4 text-muted-foreground" />;
-  }
+interface RecentActivitiesProps {
+  activities?: Array<{
+    id: string | number;
+    title: string;
+    projectName?: string;
+    date?: string;
+    status?: string;
+  }>;
 }
 
-function getStatusVariant(status: ActivityStatus) {
-  switch (status) {
-    case 'done':
-      return 'success' as const;
-    case 'in_progress':
-      return 'info' as const;
-    case 'blocked':
-      return 'danger' as const;
-    default:
-      return 'muted' as const;
-  }
-}
-
-function getStatusLabel(status: ActivityStatus) {
-  switch (status) {
-    case 'done':
-      return 'Terminé';
-    case 'in_progress':
-      return 'En cours';
-    case 'blocked':
-      return 'Bloqué';
-    default:
-      return 'À faire';
-  }
-}
-
-export function RecentActivities({ activities }: { activities: Activity[] }) {
-  const findProjectName = (projectId: string) =>
-    activities.find((a) => a.projectId === projectId)?.projectName ?? 'Projet inconnu';
+export function RecentActivities({ activities }: RecentActivitiesProps) {
+  const safeActivities = activities || [];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Activités récentes</CardTitle>
-        <CardDescription>Dernières mises à jour</CardDescription>
+    <Card className="h-full">
+      <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <div>
+          <CardTitle>Activités récentes</CardTitle>
+          <CardDescription>Dernières mises à jour de vos projets</CardDescription>
+        </div>
+        <Link 
+          to={ROUTES.ACTIVITIES} 
+          className="text-sm font-medium text-primary hover:underline flex items-center gap-1"
+        >
+          Voir tout <ArrowRight className="h-4 w-4" />
+        </Link>
       </CardHeader>
-      <CardContent className="space-y-3">
-        {activities.map((activity: Activity) => (
-          <div
-            key={activity.id}
-            className="flex items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
-          >
-            <div className="mt-0.5 shrink-0">{getStatusIcon(activity.status)}</div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-foreground">
-                {activity.title}
-              </p>
-              <p className="truncate text-xs text-muted-foreground">
-                {findProjectName(activity.projectId)}
-              </p>
-            </div>
-            <Badge variant={getStatusVariant(activity.status)}>
-              {getStatusLabel(activity.status)}
-            </Badge>
+      <CardContent>
+        {safeActivities.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
+            <Activity className="mb-2 h-8 w-8 opacity-20" />
+            <p>Aucune activité récente.</p>
           </div>
-        ))}
+        ) : (
+          <div className="space-y-4">
+            {safeActivities.map((activity) => (
+              <div key={activity.id} className="flex items-start gap-3">
+                <div className="mt-0.5 rounded-full bg-primary/10 p-1.5 text-primary">
+                  <Activity className="h-4 w-4" />
+                </div>
+                <div className="flex-1 space-y-1">
+                  <p className="text-sm font-medium leading-none">
+                    {activity.title}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {activity.projectName && `${activity.projectName} • `}
+                    {activity.date ? new Date(activity.date).toLocaleDateString() : 'Date inconnue'}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </CardContent>
     </Card>
   );

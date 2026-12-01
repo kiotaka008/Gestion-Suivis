@@ -3,9 +3,15 @@ import { useMemo } from 'react';
 import { useTheme } from '../../hooks/useTheme';
 import { getChartColors } from '../../utils/chartSetup';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/Card';
-import type { ChartSeries } from '../../types/models';
 
-export function TasksBarChart({ tasksPerWeek }: { tasksPerWeek: ChartSeries }) {
+interface TasksBarChartProps {
+  tasksData?: {
+    labels: string[];
+    datasets: Array<{ data: number[] }>;
+  };
+}
+
+export function TasksBarChart({ tasksData }: TasksBarChartProps) {
   const { theme } = useTheme();
   const isDark =
     theme === 'dark' ||
@@ -13,26 +19,26 @@ export function TasksBarChart({ tasksPerWeek }: { tasksPerWeek: ChartSeries }) {
 
   const colors = useMemo(() => getChartColors(isDark), [isDark]);
 
+  // Sécurité : si les données sont absentes, on met un tableau vide
+  const safeData = tasksData || {
+    labels: [],
+    datasets: [{ data: [] }]
+  };
+
   const data = {
-    labels: tasksPerWeek.labels,
+    labels: safeData.labels || [],
     datasets: [
       {
-        label: 'Terminées',
-        data: tasksPerWeek.datasets[0].data,
+        label: 'Tâches terminées',
+        data: safeData.datasets?.[0]?.data || [],
         backgroundColor: colors.success,
-        borderRadius: 6,
+        borderRadius: 4,
       },
       {
-        label: 'En cours',
-        data: tasksPerWeek.datasets[1].data,
-        backgroundColor: colors.info,
-        borderRadius: 6,
-      },
-      {
-        label: 'En retard',
-        data: tasksPerWeek.datasets[2].data,
-        backgroundColor: colors.danger,
-        borderRadius: 6,
+        label: 'Tâches en cours',
+        data: safeData.datasets?.[1]?.data || [],
+        backgroundColor: colors.primary,
+        borderRadius: 4,
       },
     ],
   };
@@ -77,8 +83,8 @@ export function TasksBarChart({ tasksPerWeek }: { tasksPerWeek: ChartSeries }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Activités par semaine</CardTitle>
-        <CardDescription>4 dernières semaines</CardDescription>
+        <CardTitle>Activités par statut</CardTitle>
+        <CardDescription>Répartition des tâches</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="h-72">

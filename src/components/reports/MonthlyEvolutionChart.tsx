@@ -3,9 +3,15 @@ import { useMemo } from 'react';
 import { useTheme } from '../../hooks/useTheme';
 import { getChartColors } from '../../utils/chartSetup';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/Card';
-import type { ChartSeries } from '../../types/models';
 
-export function MonthlyEvolutionChart({ data: reportsMonthlyEvolution }: { data: ChartSeries }) {
+interface MonthlyEvolutionChartProps {
+  data?: {
+    labels: string[];
+    datasets: Array<{ label?: string; data: number[] }>;
+  };
+}
+
+export function MonthlyEvolutionChart({ data }: MonthlyEvolutionChartProps) {
   const { theme } = useTheme();
   const isDark =
     theme === 'dark' ||
@@ -13,36 +19,27 @@ export function MonthlyEvolutionChart({ data: reportsMonthlyEvolution }: { data:
 
   const colors = useMemo(() => getChartColors(isDark), [isDark]);
 
-  const data = {
-    labels: reportsMonthlyEvolution.labels,
-    datasets: [
-      {
-        label: 'Créés',
-        data: reportsMonthlyEvolution.datasets[0].data,
-        borderColor: colors.primary,
-        backgroundColor: `${colors.primary}20`,
-        tension: 0.4,
-        fill: true,
-        pointRadius: 4,
-        pointHoverRadius: 6,
-        pointBackgroundColor: colors.primary,
-        pointBorderColor: '#fff',
-        pointBorderWidth: 2,
-      },
-      {
-        label: 'Terminés',
-        data: reportsMonthlyEvolution.datasets[1].data,
-        borderColor: colors.success,
-        backgroundColor: `${colors.success}20`,
-        tension: 0.4,
-        fill: true,
-        pointRadius: 4,
-        pointHoverRadius: 6,
-        pointBackgroundColor: colors.success,
-        pointBorderColor: '#fff',
-        pointBorderWidth: 2,
-      },
-    ],
+  // Sécurité : si les données sont absentes, on met des tableaux vides
+  const safeData = data || {
+    labels: [],
+    datasets: [{ data: [] }]
+  };
+
+  const chartData = {
+    labels: safeData.labels || [],
+    datasets: safeData.datasets?.map((dataset, index) => ({
+      label: dataset.label || `Série ${index + 1}`,
+      data: dataset.data || [],
+      borderColor: index === 0 ? colors.primary : colors.success,
+      backgroundColor: index === 0 ? `${colors.primary}20` : 'transparent',
+      tension: 0.4,
+      fill: index === 0,
+      pointRadius: 4,
+      pointHoverRadius: 6,
+      pointBackgroundColor: index === 0 ? colors.primary : colors.success,
+      pointBorderColor: '#fff',
+      pointBorderWidth: 2,
+    })) || [],
   };
 
   const options = {
@@ -67,7 +64,6 @@ export function MonthlyEvolutionChart({ data: reportsMonthlyEvolution }: { data:
         borderWidth: 1,
         padding: 12,
         cornerRadius: 8,
-        usePointStyle: true,
       },
     },
     scales: {
@@ -87,11 +83,11 @@ export function MonthlyEvolutionChart({ data: reportsMonthlyEvolution }: { data:
     <Card>
       <CardHeader>
         <CardTitle>Évolution mensuelle</CardTitle>
-        <CardDescription>Projets créés vs terminés</CardDescription>
+        <CardDescription>Progression sur la période sélectionnée</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="h-80">
-          <Line data={data} options={options} />
+          <Line data={chartData} options={options} />
         </div>
       </CardContent>
     </Card>

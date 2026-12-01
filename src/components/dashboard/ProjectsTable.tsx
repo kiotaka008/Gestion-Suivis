@@ -1,112 +1,67 @@
-import { Avatar } from '../ui/Avatar';
-import { Badge } from '../ui/Badge';
-import { ProgressBar } from '../ui/ProgressBar';
+import { Link } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/Card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '../ui/Table';
-import type { Project, ProjectStatus } from '../../types/models';
+import { FolderKanban, ArrowRight } from 'lucide-react';
+import { ROUTES } from '../../constants/routes';
 
-function getStatusVariant(status: ProjectStatus) {
-  switch (status) {
-    case 'completed':
-      return 'success' as const;
-    case 'active':
-      return 'info' as const;
-    case 'on_hold':
-      return 'warning' as const;
-    default:
-      return 'muted' as const;
-  }
+interface ProjectsTableProps {
+  projects?: Array<{
+    id: string | number;
+    name: string;
+    status?: string;
+    progress?: number;
+  }>;
+  limit?: number;
 }
 
-function getStatusLabel(status: ProjectStatus) {
-  switch (status) {
-    case 'completed':
-      return 'Terminé';
-    case 'active':
-      return 'En cours';
-    case 'on_hold':
-      return 'En attente';
-    default:
-      return 'Archivé';
-  }
-}
-
-export function ProjectsTable({ projects: tous }: { projects: Project[] }) {
-  const projects = tous.slice(0, 5);
+export function ProjectsTable({ projects, limit = 5 }: ProjectsTableProps) {
+  // Sécurité : on s'assure que projects est un tableau avant de faire un slice
+  const safeProjects = Array.isArray(projects) ? projects : [];
+  const displayedProjects = safeProjects.slice(0, limit);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Projets en cours</CardTitle>
-        <CardDescription>Suivi rapide des projets actifs</CardDescription>
-      </CardHeader>
-      <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeader>Projet</TableHeader>
-                <TableHeader>Responsable</TableHeader>
-                <TableHeader>Progression</TableHeader>
-                <TableHeader>Statut</TableHeader>
-                <TableHeader>Échéance</TableHeader>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {projects.map((project) => (
-                <TableRow key={project.id}>
-                  <TableCell className="font-medium">{project.name}</TableCell>
-                  <TableCell>
-                    {project.owner && (
-                      <div className="flex items-center gap-2">
-                        <Avatar name={project.owner.name} size="sm" />
-                        <span className="text-sm">{project.owner.name}</span>
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell className="w-48">
-                    <div className="flex items-center gap-2">
-                      <ProgressBar
-                        value={project.progress}
-                        variant={
-                          project.progress === 100
-                            ? 'success'
-                            : project.progress < 40
-                            ? 'danger'
-                            : 'default'
-                        }
-                      />
-                      <span className="w-10 shrink-0 text-xs text-muted-foreground">
-                        {project.progress}%
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={getStatusVariant(project.status)}>
-                      {getStatusLabel(project.status)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
-                    {project.dueDate
-                      ? new Date(project.dueDate).toLocaleDateString('fr-FR', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        })
-                      : '—'}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+    <Card className="h-full">
+      <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <div>
+          <CardTitle>Projets récents</CardTitle>
+          <CardDescription>Vos derniers projets en cours</CardDescription>
         </div>
+        <Link 
+          to={ROUTES.PROJECTS} 
+          className="text-sm font-medium text-primary hover:underline flex items-center gap-1"
+        >
+          Voir tout <ArrowRight className="h-4 w-4" />
+        </Link>
+      </CardHeader>
+      <CardContent>
+        {displayedProjects.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
+            <FolderKanban className="mb-2 h-8 w-8 opacity-20" />
+            <p>Aucun projet pour le moment.</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {displayedProjects.map((project) => (
+              <div key={project.id} className="flex items-center justify-between border-b pb-4 last:border-0 last:pb-0">
+                <div className="flex items-center gap-3">
+                  <div className="rounded-md bg-primary/10 p-2 text-primary">
+                    <FolderKanban className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium leading-none">{project.name}</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {project.status || 'Statut inconnu'}
+                    </p>
+                  </div>
+                </div>
+                {project.progress !== undefined && (
+                  <div className="text-sm font-medium">
+                    {project.progress}%
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
