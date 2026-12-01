@@ -45,8 +45,9 @@ const PlatformSettingsPage = lazy(() =>
 
 // Composant de chargement pour Suspense
 const PageLoader = () => (
-  <div className="flex h-[calc(100vh-200px)] w-full items-center justify-center">
+  <div className="flex h-[calc(100vh-200px)] w-full flex-col items-center justify-center gap-3">
     <Spinner size="lg" />
+    <p className="text-sm text-muted-foreground">Chargement de la page…</p>
   </div>
 );
 

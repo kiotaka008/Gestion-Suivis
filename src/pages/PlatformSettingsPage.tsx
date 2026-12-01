@@ -247,6 +247,26 @@ export function PlatformSettingsPage() {
               </div>
             </CardContent>
           </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <History className="h-5 w-5 text-muted-foreground" />
+                Journal d'audit
+              </CardTitle>
+              <CardDescription>Dernières actions sur la plateforme.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              {AUDIT_LOG.map((entry) => (
+                <div key={entry.action} className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium text-foreground">{entry.action}</p>
+                    <p className="truncate text-xs text-muted-foreground">{entry.detail}</p>
+                  </div>
+                  <span className="shrink-0 text-[11px] text-muted-foreground">{entry.time}</span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
         </div>
       </form>
     </Container>

@@ -1,0 +1,1848 @@
+================================================================================
+                        ALTIORA-PREST
+        Documentation complète de la plateforme et mode d'emploi
+================================================================================
+
+Version du document : 1.0
+Date : décembre 2026
+Application : ALTIORA-PREST (front-end SaaS de gestion de projets)
+Dossier du projet : Gestion-Suivis
+Public visé : utilisateurs finaux, administrateurs, équipe éditeur,
+              développeurs, intégrateurs et personnes chargées de la recette.
+
+--------------------------------------------------------------------------------
+SOMMAIRE
+--------------------------------------------------------------------------------
+01. Présentation de la plateforme
+02. À qui s'adresse ALTIORA-PREST (les 4 rôles)
+03. Ce que fait la plateforme, module par module
+04. Stack technique utilisée
+05. Architecture du projet
+06. Installation et lancement
+07. Configuration de l'application
+08. Comptes de démonstration
+09. Prise en main générale (connexion, navigation, thème, session)
+10. Mode d'emploi — Super administrateur (console éditeur)
+11. Mode d'emploi — Administrateur client
+12. Mode d'emploi — Manager (responsable)
+13. Mode d'emploi — Membre
+14. Référence des formulaires et fenêtres modales
+15. Tarifs, plans et abonnements
+16. Données de démonstration (mocks)
+17. Sécurité, rôles et permissions
+18. Personnalisation de la plateforme
+19. Tests, build et déploiement
+20. Dépannage et questions fréquentes
+21. Limites actuelles et évolutions prévues
+22. Glossaire
+23. Checklist de recette rapide
+24. Support
+
+
+================================================================================
+01. PRÉSENTATION DE LA PLATEFORME
+================================================================================
+
+ALTIORA-PREST est une application web de type SaaS multi-organisations
+(multi-tenant) destinée à la gestion de projets, au suivi des activités et au
+pilotage d'équipes.
+
+Elle réunit dans une seule interface :
+
+  - la gestion des projets et de leur avancement ;
+  - la gestion des tâches (appelées « activités » dans l'application) ;
+  - la gestion des membres et de leurs rôles ;
+  - des tableaux de bord et des rapports statistiques ;
+  - un assistant IA d'aide à l'analyse ;
+  - un système d'abonnement (plans, sièges, factures) ;
+  - une console d'administration réservée à l'éditeur du logiciel.
+
+L'application est pensée pour être exploitée par plusieurs entreprises clientes
+en même temps. Chaque entreprise possède son propre espace, ses propres
+utilisateurs, ses propres projets et son propre abonnement. L'éditeur de la
+plateforme, lui, dispose d'une vue globale sur toutes les organisations.
+
+Point important : ce dépôt contient uniquement le front-end (l'interface). Il
+fonctionne aujourd'hui avec des données de démonstration locales et ne nécessite
+aucun serveur pour être présenté. Les services API (Axios) sont déjà préparés
+pour un branchement futur sur un vrai backend.
+
+
+================================================================================
+02. À QUI S'ADRESSE ALTIORA-PREST (LES 4 RÔLES)
+================================================================================
+
+L'application distingue quatre rôles. Chaque rôle voit un menu, des pages et des
+actions différents.
+
+2.1 Super administrateur (super_admin)
+--------------------------------------
+  - Membre de l'équipe ALTIORA-PREST (l'éditeur du logiciel).
+  - Accès à la « Console éditeur ».
+  - Gère toutes les organisations clientes, leurs plans, leurs statuts et leurs
+    factures.
+  - Gère l'équipe interne de la plateforme (support, finance, super admin).
+  - Configure les paramètres globaux : identité, devise, essai, fonctionnalités,
+    journal d'audit.
+  - N'a pas accès aux pages de travail quotidiennes des clients (projets,
+    activités, équipe cliente). Il est automatiquement redirigé vers la console.
+
+2.2 Administrateur client (admin)
+---------------------------------
+  - Propriétaire ou administrateur de l'espace d'une entreprise abonnée.
+  - Accès à tout l'espace client : tableau de bord, projets, activités, équipe,
+    rapports, assistant IA.
+  - Gère les utilisateurs de son organisation et leurs rôles.
+  - Gère l'abonnement de l'entreprise, les sièges et les factures.
+  - Accède à la section « Organisation » dans les paramètres.
+
+2.3 Manager / Responsable (manager)
+-----------------------------------
+  - Responsable d'équipe côté client.
+  - Accès au tableau de bord, aux projets, aux activités, aux rapports et à
+    l'assistant IA.
+  - Ne gère pas les comptes utilisateurs ni la facturation.
+  - Voit les paramètres personnels (profil, notifications, sécurité,
+    préférences, intégrations).
+
+2.4 Membre (member)
+-------------------
+  - Collaborateur de l'entreprise.
+  - Espace personnel : « Mon espace », « Mes projets », « Mes tâches »,
+    assistant IA, notifications, paramètres personnels.
+  - Ne voit que les projets auxquels il participe et les activités liées à ces
+    projets.
+  - Ne peut pas créer de projet (le bouton n'est pas affiché). Il peut créer une
+    tâche dans le cadre de la démonstration.
+
+
+================================================================================
+03. CE QUE FAIT LA PLATEFORME, MODULE PAR MODULE
+================================================================================
+
+3.1 Authentification
+--------------------
+  - Connexion par email et mot de passe.
+  - Connexion rapide via trois boutons de démonstration.
+  - Option « Se souvenir de moi ».
+  - Inscription d'une nouvelle organisation (formulaire simulé).
+  - Mot de passe oublié (écran de confirmation simulé).
+  - Déconnexion depuis le menu du profil.
+  - Protection des routes selon l'état de connexion et le rôle.
+
+3.2 Tableau de bord
+-------------------
+  - Vue admin/manager : indicateurs projets, graphiques d'évolution, répartition
+    des statuts, charge des tâches, activités récentes, échéances, tableau des
+    projets.
+  - Vue membre : indicateurs personnels, mes projets, mes tâches, prochaines
+    échéances, mon équipe.
+  - Bandeau d'abonnement pour l'administrateur client.
+
+3.3 Projets
+-----------
+  - Liste des projets avec recherche, filtres (statut, priorité), tri et deux
+    modes d'affichage (tableau ou cartes).
+  - Création d'un projet.
+  - Suppression d'un projet avec confirmation.
+  - Page de détail d'un projet avec onglets : vue d'ensemble, activités,
+    membres, fichiers, historique.
+
+3.4 Activités / tâches
+----------------------
+  - Liste des activités avec recherche, filtres (projet, statut, priorité), tri.
+  - Deux modes d'affichage : tableau ou cartes.
+  - Création d'une activité.
+  - Suppression avec confirmation.
+  - Filtrage automatique pour les membres (uniquement leurs projets).
+
+3.5 Équipe (administrateur client)
+----------------------------------
+  - Liste des utilisateurs de l'organisation.
+  - Recherche et filtres par rôle et par statut.
+  - Création d'un utilisateur.
+  - Suppression avec confirmation.
+
+3.6 Rapports
+------------
+  - Sélecteur de période.
+  - Quatre indicateurs clés : taux de réussite, projets en retard, temps moyen,
+    productivité.
+  - Graphique d'évolution mensuelle.
+  - Répartition des statuts (anneau).
+  - Répartition des priorités (barres).
+  - Tableau récapitulatif des projets.
+
+3.7 Assistant IA
+----------------
+  - Interface de conversation.
+  - Panneau de suggestions / analyses.
+  - Réponses simulées avec délai de frappe.
+  - Accessible aux admins, managers et membres.
+
+3.8 Notifications
+-----------------
+  - Liste des notifications.
+  - Filtres par type et par statut (lues / non lues).
+  - Marquer une notification comme lue.
+  - Tout marquer comme lu.
+  - Supprimer une notification.
+  - Compteur de non-lues dans l'en-tête.
+
+3.9 Facturation (administrateur client)
+---------------------------------------
+  - Plan actuel, sièges utilisés, prochaine facture, date de renouvellement.
+  - Utilisation des sièges et ressources.
+  - Moyen de paiement (carte de démonstration).
+  - Changement de plan.
+  - Historique des factures.
+
+3.10 Console éditeur (super administrateur)
+-------------------------------------------
+  - Vue d'ensemble de la plateforme : MRR, organisations, utilisateurs actifs,
+    rétention, croissance, répartition des plans, alertes, santé.
+  - Gestion des organisations : création, recherche, filtres, suspension,
+    réactivation, suppression, détails.
+  - Abonnements et facturation globale : plans, revenus, factures.
+  - Équipe éditeur : invitation, activation/désactivation.
+  - Paramètres plateforme : identité, facturation, plans, fonctionnalités,
+    état, sécurité, journal d'audit.
+
+3.11 Paramètres
+---------------
+  - Organisation (admin client uniquement).
+  - Profil.
+  - Notifications.
+  - Sécurité.
+  - Préférences (thème, langue, fuseau, affichage).
+  - Intégrations.
+
+3.12 Expérience utilisateur
+---------------------------
+  - Thème clair / sombre / système.
+  - Interface responsive (mobile, tablette, ordinateur).
+  - Écrans de chargement (spinners, squelettes).
+  - États vides explicites.
+  - Composants accessibles (libellés ARIA, focus visible).
+  - Design system interne (boutons, cartes, badges, tableaux, modales, etc.).
+
+
+================================================================================
+04. STACK TECHNIQUE UTILISÉE
+================================================================================
+
+4.1 Langages et framework
+-------------------------
+  - React 19.2 : bibliothèque d'interface utilisateur.
+  - TypeScript ~6.0 : typage statique.
+  - Vite 8.3 : serveur de développement et outil de build.
+  - HTML5 / CSS3.
+
+4.2 Routage
+-----------
+  - React Router DOM 7.18 : navigation, routes imbriquées, routes protégées,
+    chargement différé (lazy loading).
+
+4.3 Styles et design
+--------------------
+  - Tailwind CSS 4.3 avec le plugin @tailwindcss/vite.
+  - clsx 2.1 et tailwind-merge 3.7 pour composer les classes CSS.
+  - Lucide React 1.47 pour les icônes.
+  - Thème clair/sombre piloté par une classe sur <html>.
+
+4.4 Données et graphiques
+-------------------------
+  - Axios 1.20 : client HTTP (baseURL /api, intercepteurs, gestion des erreurs).
+  - Chart.js 4.5 + react-chartjs-2 5.3 : graphiques (lignes, anneaux, barres).
+  - Données de démonstration locales dans src/mocks.
+
+4.5 Qualité et tests
+--------------------
+  - ESLint 10 + TypeScript ESLint 8 + plugins React Hooks / React Refresh.
+  - Prettier 3.9 (disponible dans les dépendances).
+  - Vitest 5.0 avec environnement jsdom.
+  - Testing Library React 16, jest-dom 7, user-event 14.
+  - Test existant : src/tests/Button.test.tsx (5 tests).
+
+4.6 Outillage
+-------------
+  - pnpm comme gestionnaire de paquets recommandé.
+  - TypeScript project references (tsconfig.json, tsconfig.app.json,
+    tsconfig.node.json).
+  - Alias et structure modulaire par domaine.
+
+4.7 Variables d'environnement
+-----------------------------
+  - VITE_API_URL : URL de base de l'API. Valeur par défaut : /api.
+    Exemple : VITE_API_URL=https://api.altiora-prest.com
+
+4.8 Navigateurs ciblés
+----------------------
+  - Navigateurs modernes : Chrome, Edge, Firefox, Safari (versions récentes).
+  - JavaScript doit être activé.
+  - Le stockage local (localStorage / sessionStorage) est utilisé pour la
+    session et le thème ; en navigation privée, la session reste en mémoire.
+
+
+================================================================================
+05. ARCHITECTURE DU PROJET
+================================================================================
+
+Arborescence simplifiée :
+
+  Gestion-Suivis/
+  ├── DOCUMENTATION.txt          ← ce document
+  ├── README.md                  ← résumé rapide du projet
+  ├── package.json               ← dépendances et scripts
+  ├── pnpm-lock.yaml
+  ├── index.html
+  ├── vite.config.ts             ← configuration Vite + Vitest
+  ├── tsconfig*.json
+  ├── eslint.config.js
+  └── src/
+      ├── main.tsx               ← point d'entrée React
+      ├── App.tsx                ← routes, Suspense, ErrorBoundary
+      ├── index.css              ← styles globaux et thèmes
+      ├── assets/                ← images (arrière-plans, illustrations)
+      ├── components/
+      │   ├── ui/                ← design system (Button, Card, Modal, Input…)
+      │   ├── layout/            ← Sidebar, Header
+      │   ├── brand/             ← logo ALTIORA-PREST
+      │   ├── dashboard/         ← cartes, graphiques, tableaux du dashboard
+      │   ├── projects/          ← filtres, cartes, modale de création
+      │   ├── activities/        ← filtres, cartes, modale de création
+      │   ├── users/             ← modale de création d'utilisateur
+      │   ├── platform/          ← modale de création d'organisation
+      │   ├── settings/          ← sections des paramètres
+      │   ├── reports/           ← composants de rapports
+      │   ├── notifications/     ← filtres et éléments de notification
+      │   └── ai/                ← chat et panneau de suggestions
+      ├── constants/
+      │   ├── brand.ts           ← nom, domaine, email, clé de session
+      │   ├── roles.ts           ← libellés et descriptions des rôles
+      │   ├── routes.ts          ← routes et navigation par rôle
+      │   └── queryKeys.ts
+      ├── contexts/
+      │   ├── AuthContext.tsx    ← état d'authentification et persistance
+      │   └── authContext.ts
+      ├── hooks/
+      │   ├── useAuth.ts
+      │   ├── useTheme.ts
+      │   ├── useDebounce.ts
+      │   ├── useDisclosure.ts
+      │   ├── useLocalStorage.ts
+      │   └── useMediaQuery.ts
+      ├── layouts/
+      │   └── DashboardLayout.tsx
+      ├── mocks/
+      │   ├── demoAccounts.ts    ← comptes de démonstration
+      │   ├── projects.ts
+      │   ├── activities.ts
+      │   ├── users.ts
+      │   ├── organizations.ts
+      │   ├── platform.ts
+      │   ├── notifications.ts
+      │   ├── reports.ts
+      │   ├── dashboardStats.ts
+      │   └── aiMessages.ts
+      ├── pages/                 ← une page par écran
+      ├── routes/
+      │   └── ProtectedRoute.tsx ← garde d'accès par rôle
+      ├── services/
+      │   ├── api.ts             ← instance Axios + intercepteurs
+      │   ├── authService.ts
+      │   ├── userService.ts
+      │   ├── projectService.ts
+      │   ├── activityService.ts
+      │   └── ApiError.ts
+      ├── tests/
+      │   ├── Button.test.tsx
+      │   ├── setup.ts
+      │   └── vitest.d.ts
+      ├── types/
+      │   ├── models.ts          ← modèles métier
+      │   └── api.ts
+      └── utils/
+          ├── currency.ts        ← conversion et formatage MGA
+          ├── permissions.ts     ← helpers d'affichage par rôle
+          ├── cn.ts              ← fusion de classes
+          └── chartSetup.ts      ← enregistrement Chart.js
+
+Principe d'organisation :
+  - Les pages assemblent des composants.
+  - Les composants réutilisables vivent dans components/.
+  - Les données simulées vivent dans mocks/.
+  - Les appels réseau futurs passent par services/.
+  - Les règles d'affichage par rôle passent par utils/permissions.ts et
+    constants/routes.ts.
+
+Chargement des pages :
+  Toutes les pages sont chargées en différé (React.lazy + Suspense). Pendant le
+  chargement, un écran « Chargement de la page… » s'affiche. C'est normal de le
+  voir brièvement lors d'une navigation directe ou d'un rafraîchissement.
+
+
+================================================================================
+06. INSTALLATION ET LANCEMENT
+================================================================================
+
+6.1 Prérequis
+-------------
+  - Node.js 20.19 ou plus récent (ou Node.js 22.12+).
+  - pnpm 9 ou plus récent (recommandé).
+  - Un terminal.
+  - Un navigateur moderne.
+
+6.2 Installation des dépendances
+--------------------------------
+  Ouvrir un terminal dans le dossier du projet, puis :
+
+      pnpm install
+
+  Si pnpm n'est pas installé :
+
+      corepack enable
+      corepack prepare pnpm@latest --activate
+
+  Ou, à défaut, avec npm :
+
+      npm install
+
+6.3 Lancement en développement
+------------------------------
+      pnpm dev
+
+  L'application est disponible par défaut sur :
+
+      http://localhost:5173
+
+  Pour choisir un hôte et un port précis :
+
+      pnpm dev --host 127.0.0.1 --port 5173 --strictPort
+
+  Pour autoriser l'accès depuis un autre appareil du réseau local :
+
+      pnpm dev --host 0.0.0.0
+
+  Puis ouvrir http://IP-DE-LA-MACHINE:5173
+
+6.4 Vérification TypeScript et build de production
+--------------------------------------------------
+      pnpm build
+
+  Cette commande exécute d'abord TypeScript (tsc -b), puis génère le dossier
+  dist/ avec Vite.
+
+6.5 Prévisualisation du build
+-----------------------------
+      pnpm preview
+
+  Le build de production est servi localement (souvent sur le port 4173).
+
+6.6 Qualité du code et tests
+----------------------------
+      pnpm lint        → analyse ESLint
+      pnpm test        → tests en mode surveillance
+      pnpm test:run    → tests en une seule passe
+
+6.7 Remarque sur le build
+-------------------------
+  Le build peut afficher un avertissement indiquant que certains chunks
+  dépassent 500 kB. Cet avertissement n'empêche pas le fonctionnement : il
+  suggère seulement d'affiner le découpage du code (code splitting) pour
+  optimiser le temps de chargement.
+
+
+================================================================================
+07. CONFIGURATION DE L'APPLICATION
+================================================================================
+
+7.1 Identité de la marque
+-------------------------
+  Fichier : src/constants/brand.ts
+
+      APP_NAME          = 'ALTIORA-PREST'
+      APP_BASELINE      = 'La plateforme de gestion de projets pour les
+                           équipes ambitieuses.'
+      APP_SUPPORT_EMAIL = 'support@altiora-prest.com'
+      APP_DOMAIN        = 'altiora-prest.com'
+      APP_SESSION_KEY   = 'altiora-prest.session'
+
+  Modifier ce fichier met à jour le nom affiché, l'email de support, le domaine
+  et la clé de stockage de session.
+
+7.2 Devise et tarifs
+--------------------
+  Fichier : src/utils/currency.ts
+
+      EUR_TO_MGA     = 5000        (taux indicatif 1 € = 5 000 Ar)
+      PLAN_PRICES_EUR = { starter: 49, pro: 249, enterprise: 990 }
+
+  Les montants de référence restent en euros dans les données de démonstration.
+  L'affichage les convertit en ariary malgache (MGA) :
+
+      formatMGA(249)       → « 1 245 000 Ar »
+      formatMGAShort(12480)→ « 62,4 M Ar »
+
+  Pour changer le taux, modifier EUR_TO_MGA. Pour changer les prix, modifier
+  PLAN_PRICES_EUR. Tous les écrans se mettent à jour automatiquement.
+
+7.3 Couleurs et thème
+---------------------
+  Fichier : src/index.css
+
+  Les variables CSS définissent les couleurs des thèmes clair et sombre :
+  background, surface, foreground, muted, primary, success, warning, danger,
+  info, border, etc.
+
+  Le thème est mémorisé dans localStorage sous la clé « theme ». La valeur par
+  défaut est « dark » (sombre).
+
+7.4 API backend
+---------------
+  Fichier : src/services/api.ts
+
+      baseURL : import.meta.env.VITE_API_URL ?? '/api'
+      timeout : 15 000 ms
+      withCredentials : true
+
+  Créer un fichier .env à la racine pour surcharger :
+
+      VITE_API_URL=https://api.mon-domaine.com
+
+  Sans backend, l'application reste utilisable grâce aux comptes de
+  démonstration et aux données locales.
+
+7.5 Navigation par rôle
+-----------------------
+  Fichier : src/constants/routes.ts
+
+  Les menus « primary » et « secondary » de chaque rôle y sont définis. Pour
+  ajouter une entrée de menu, ajouter un objet { label, path, icon } dans le
+  rôle concerné.
+
+7.6 Routes protégées
+--------------------
+  Fichier : src/routes/ProtectedRoute.tsx et src/App.tsx
+
+  - Sans session : redirection vers /login.
+  - Session sans le bon rôle : redirection vers la page d'accueil du rôle.
+  - Le super administrateur est renvoyé vers /platform.
+  - L'admin, le manager et le membre sont renvoyés vers /.
+
+7.7 Comptes de démonstration
+----------------------------
+  Fichier : src/mocks/demoAccounts.ts
+
+  Pour modifier les comptes, les emails ou les mots de passe, éditer ce fichier.
+  Les boutons de connexion rapide de la page /login utilisent ces données.
+
+
+================================================================================
+08. COMPTES DE DÉMONSTRATION
+================================================================================
+
+Aucun backend n'est nécessaire. Trois comptes sont disponibles :
+
+  ┌──────────────────────┬───────────────────────────────┬───────────────┐
+  │ Profil               │ Email                         │ Mot de passe  │
+  ├──────────────────────┼───────────────────────────────┼───────────────┤
+  │ Super administrateur │ owner@altiora-prest.com       │ altiora2026   │
+  │ Administrateur client│ admin@acme.com                │ demo1234      │
+  │ Membre               │ agathe@acme.com               │ demo1234      │
+  └──────────────────────┴───────────────────────────────┴───────────────┘
+
+Détails :
+
+  - Super admin : Nadia Rakoto, console éditeur ALTIORA-PREST.
+  - Admin client : administrateur de l'entreprise fictive « Acme Digital »,
+    plan Pro.
+  - Membre : Agathe, membre de l'équipe Acme Digital.
+
+Connexion rapide :
+  Sur la page de connexion, la zone « ACCÈS DE DÉMONSTRATION » propose trois
+  boutons : « Super admin », « Admin client » et « Membre ». Un clic connecte
+  directement avec le compte correspondant.
+
+Remarque :
+  Il n'existe pas de compte de démonstration « Manager ». Le rôle manager est
+  néanmoins pris en charge par l'application (menu, permissions, pages). Pour le
+  tester, il faut brancher un backend ou ajouter un compte dans
+  src/mocks/demoAccounts.ts.
+
+
+================================================================================
+09. PRISE EN MAIN GÉNÉRALE
+================================================================================
+
+9.1 Se connecter
+----------------
+  1. Ouvrir http://localhost:5173
+  2. Si aucune session n'existe, la page /login s'affiche.
+  3. Saisir un email et un mot de passe, ou cliquer sur un bouton de
+     démonstration.
+  4. Cocher ou décocher « Se souvenir de moi » :
+       - coché   → session conservée dans localStorage (après fermeture du
+                   navigateur) ;
+       - décoché → session conservée dans sessionStorage (fermeture de l'onglet
+                   = déconnexion).
+  5. Cliquer sur « Se connecter ».
+  6. L'application redirige automatiquement vers la page d'accueil du rôle :
+       - super_admin → /platform
+       - admin, manager, member → /
+
+  En cas d'erreur de saisie, un message s'affiche sous le formulaire.
+
+9.2 Créer un compte (inscription)
+---------------------------------
+  Page : /register
+  Champs :
+    1. Nom de l'entreprise (ex. Acme Digital).
+    2. Nom complet de l'administrateur (ex. Marie Dupont).
+    3. Email professionnel.
+    4. Mot de passe (8 caractères minimum).
+    5. Case d'acceptation des conditions d'utilisation et de la politique de
+       confidentialité (obligatoire).
+  Action :
+    - Le bouton « Créer mon organisation » simule la création puis renvoie vers
+      /login.
+    - Aucun compte réel n'est créé dans cette version de démonstration.
+    - Un lien permet de revenir à la connexion.
+
+9.3 Mot de passe oublié
+-----------------------
+  Page : /forgot-password
+  1. Saisir l'adresse e-mail.
+  2. Cliquer sur « Demander la réinitialisation ».
+  3. Un message s'affiche : la réinitialisation n'est pas encore disponible et
+     sera activée après l'intégration au backend (simulation).
+  4. Un lien permet de revenir à la connexion.
+
+9.4 Naviguer dans l'application
+-------------------------------
+  - Menu latéral (sidebar) : navigation principale, adaptée au rôle.
+  - En haut du menu : logo ALTIORA-PREST et contexte (nom de l'organisation ou
+    « Console éditeur »).
+  - En bas du menu : carte du profil connecté.
+  - Sur mobile : bouton hamburger pour ouvrir/fermer le menu.
+  - En-tête :
+      - champ de recherche global (présentation ; non connecté à une recherche
+        réelle dans cette version) ;
+      - badge de contexte (organisation ou console éditeur) ;
+      - bouton de thème ;
+      - cloche de notifications avec compteur ;
+      - menu du profil (Mon profil, Paramètres, Se déconnecter).
+
+9.5 Changer de thème
+--------------------
+  - Bouton soleil/lune dans l'en-tête ou sur les pages publiques.
+  - Trois choix dans Paramètres → Préférences : Clair, Sombre, Système.
+  - Le choix est mémorisé dans le navigateur.
+
+9.6 Se déconnecter
+------------------
+  1. Cliquer sur l'avatar ou le nom en haut à droite.
+  2. Choisir « Se déconnecter ».
+  3. La session est effacée et l'application revient à /login.
+
+9.7 Comprendre les états d'interface
+------------------------------------
+  - « Chargement de la page… » : chargement différé d'une page.
+  - Squelettes (Skeleton) : chargement des données d'une page.
+  - État vide : aucun résultat après filtrage ou aucune donnée.
+  - Badges de statut :
+      - Projet : En cours, Terminé, En attente, Archivé.
+      - Activité : À faire, En cours, Terminé, Bloqué.
+      - Priorité : Urgent, Haute, Moyenne, Basse.
+      - Organisation : Active, En essai, Suspendue.
+      - Facture : Payée, En attente, Échouée.
+
+9.8 Raccourcis et filtres
+-------------------------
+  - Les listes se filtrent instantanément à la saisie.
+  - Les filtres se combinent (recherche + statut + priorité + tri).
+  - Les boutons tableau/cartes modifient uniquement l'affichage.
+  - Les formulaires se ferment avec « Annuler » ou la croix.
+  - Les suppressions demandent toujours une confirmation.
+
+
+================================================================================
+10. MODE D'EMPLOI — SUPER ADMINISTRATEUR (CONSOLE ÉDITEUR)
+================================================================================
+
+Après connexion, le super administrateur arrive sur /platform.
+Menu :
+  - Vue plateforme
+  - Organisations
+  - Abonnements
+  - Équipe éditeur
+  - Paramètres plateforme (section secondaire)
+
+10.1 Vue d'ensemble de la plateforme (/platform)
+------------------------------------------------
+But : piloter la croissance, les abonnements et la santé d'ALTIORA-PREST.
+
+Éléments affichés :
+  1. Badge « Tous les services opérationnels ».
+  2. Quatre indicateurs :
+       - Organisations : 48.
+       - Revenu récurrent mensuel (MRR) : 62 400 000 Ar.
+       - Utilisateurs actifs : 1 284.
+       - Taux de rétention : 96,2 %.
+     Chaque indicateur affiche une tendance par rapport au mois dernier.
+  3. Graphique « Croissance du revenu récurrent » : MRR des 12 derniers mois.
+     Les axes et les infobulles sont en MGA.
+  4. Carte « Répartition des plans » :
+       - Starter : 18 organisations · 4 410 000 Ar · 7 % du MRR.
+       - Pro : 22 organisations · 27 390 000 Ar · 44 % du MRR.
+       - Enterprise : 8 organisations · 30 600 000 Ar · 49 % du MRR.
+       - Essais en cours : 5.
+       - Taux d'attrition : 3,8 %.
+  5. Tableau « Dernières organisations » : les 5 comptes les plus récents avec
+     nom, email du propriétaire, plan, statut et MRR.
+     Lien « Tout voir » vers /platform/organizations.
+  6. Carte « Alertes » : points à traiter (danger, avertissement, information).
+  7. Carte « Activité récente » : derniers événements de la plateforme.
+  8. Carte « Santé de la plateforme » :
+       - Disponibilité : 99,98 %.
+       - Temps de réponse moyen : 182 ms.
+       - Satisfaction client : 4,8 / 5.
+       - Tickets support ouverts : 4.
+
+Actions possibles :
+  - Consulter les indicateurs.
+  - Naviguer vers les organisations via « Tout voir ».
+  - Lire les alertes et l'activité récente.
+
+10.2 Organisations (/platform/organizations)
+--------------------------------------------
+But : gérer les entreprises clientes, leurs plans et leurs accès.
+
+Indicateurs en haut :
+  - Organisations (total).
+  - Actives.
+  - En essai.
+  - MRR total (en MGA).
+
+Recherche et filtres :
+  - Champ « Rechercher une organisation... » : filtre sur le nom et l'email.
+  - Filtre « Tous les plans » : Starter, Pro, Enterprise.
+  - Filtre « Tous les statuts » : Actives, En essai, Suspendues.
+
+Tableau :
+  Colonnes : Organisation, Plan, Statut, Sièges, MRR, Renouvellement, Actions.
+  - Organisation : initiales, nom, email du propriétaire.
+  - Sièges : barre de progression + « utilisés/total » ; la barre passe en rouge
+    au-delà de 90 % d'occupation.
+  - MRR : montant mensuel en ariary.
+  - Renouvellement : date formatée en français.
+
+Menu d'actions (icône trois points) :
+  - « Voir les détails » : ouvre une fenêtre avec les informations complètes de
+    l'organisation.
+  - « Suspendre » ou « Réactiver » : change immédiatement le statut.
+  - « Supprimer » : ouvre une confirmation ; la suppression retire
+    l'organisation de la liste.
+
+Créer une organisation :
+  1. Cliquer sur « Nouvelle organisation ».
+  2. Remplir :
+       - Nom de l'organisation (ex. Nova Industries).
+       - Administrateur (nom complet).
+       - Email administrateur.
+       - Pays (ex. Madagascar).
+       - Sièges (nombre).
+       - Plan initial : Starter / Pro / Enterprise, avec les tarifs MGA affichés.
+  3. Lire la note : un essai de 14 jours est appliqué par défaut ; la facturation
+     démarre à la fin de l'essai.
+  4. Cliquer sur « Créer l'organisation » ou « Annuler ».
+  5. La nouvelle organisation apparaît en tête de liste avec le statut « En
+     essai ».
+
+10.3 Abonnements & facturation (/platform/subscriptions)
+--------------------------------------------------------
+But : suivre les plans, les revenus et les factures de toutes les organisations.
+
+Indicateurs :
+  - MRR : 62 400 000 Ar.
+  - ARR projeté : 748 800 000 Ar.
+  - Encaissé ce mois : 17 625 000 Ar.
+  - En attente : 1 490 000 Ar.
+
+Cartes de plans (une par offre) :
+  - Starter : 245 000 Ar / mois, 5 utilisateurs, 10 projets actifs, rapports
+    essentiels, support email.
+  - Pro : 1 245 000 Ar / mois, 30 utilisateurs, projets illimités, rapports
+    avancés, assistant IA, support prioritaire. Badge « LE PLUS POPULAIRE ».
+  - Enterprise : 4 950 000 Ar / mois, utilisateurs illimités, SSO et sécurité
+    avancée, SLA 99,9 %, account manager dédié.
+  - Chaque carte indique le nombre d'organisations sur ce plan.
+
+Carte « Revenu par plan » :
+  - Montant et pourcentage du MRR pour chaque plan, avec le nombre
+    d'organisations.
+
+Tableau « Factures récentes » :
+  - Filtres : Toutes, Payées, En attente, Échouées.
+  - Colonnes : Facture, Organisation, Plan, Montant, Statut, Échéance, Action.
+  - Les montants sont en MGA.
+  - Le bouton d'export/PDF est présent à titre de démonstration.
+
+Bouton « Exporter les revenus » :
+  - Présent dans l'en-tête de page (démonstration visuelle).
+
+10.4 Équipe éditeur (/platform/users)
+-------------------------------------
+But : gérer les accès à la console d'administration d'ALTIORA-PREST.
+
+Indicateurs :
+  - Membres de l'équipe.
+  - Super administrateurs.
+  - Actifs.
+
+Recherche :
+  - Champ « Rechercher un membre... » (nom ou email).
+  - Note : les accès à la console sont réservés aux employés ALTIORA-PREST.
+
+Tableau :
+  Colonnes : Membre, Rôle, Statut, Dernière activité, Actions.
+  Rôles possibles :
+    - Super administrateur.
+    - Support.
+    - Finance.
+
+Actions :
+  - Menu trois points : « Désactiver » ou « Réactiver » un membre.
+
+Inviter un membre :
+  1. Cliquer sur « Inviter un membre ».
+  2. Remplir :
+       - Nom complet (ex. Lalaina Rabe).
+       - Email professionnel (ex. prenom@altiora-prest.com).
+       - Rôle plateforme : Support client, Finance ou Super administrateur.
+  3. Cliquer sur « Envoyer l'invitation ».
+  4. Le membre est ajouté à la liste (simulation : aucun email réel n'est
+     envoyé).
+  5. « Annuler » ferme la fenêtre.
+
+10.5 Paramètres plateforme (/platform/settings)
+-----------------------------------------------
+But : configuration globale d'ALTIORA-PREST.
+
+Colonne de gauche :
+  1. Carte « Identité de la plateforme »
+     - Nom du SaaS.
+     - Domaine principal.
+     - Email support.
+     Ces informations sont présentées comme affichées sur les écrans de
+     connexion et les emails.
+
+  2. Carte « Facturation & essais »
+     - Durée d'essai (jours), par défaut 14.
+     - Devise de facturation : Ariary malgache (Ar) par défaut, Euro (€) ou
+       Dollar américain ($).
+
+  3. Carte « Plans & tarifs »
+     - Affiche les trois plans avec leur description et leur tarif mensuel en
+       MGA :
+         Starter : jusqu'à 5 utilisateurs — 245 000 Ar / mois.
+         Pro : jusqu'à 30 utilisateurs — 1 245 000 Ar / mois.
+         Enterprise : utilisateurs illimités — 4 950 000 Ar / mois.
+     - Libellé : « Tarifs mensuels affichés aux organisations, en ariary
+       malgache. »
+
+  4. Carte « Fonctionnalités »
+     - Inscription libre : permettre aux entreprises de créer un compte sans
+       validation.
+     - Assistant IA : activer l'assistant IA pour toutes les organisations
+       abonnées.
+     - Mode maintenance : bloquer temporairement l'accès à la plateforme.
+     Chaque option dispose d'un interrupteur.
+
+  5. Bouton « Enregistrer les paramètres »
+     - Simule l'enregistrement (délai court) puis affiche une alerte de succès :
+       « Les paramètres de la plateforme ont été enregistrés. »
+
+Colonne de droite :
+  6. Carte « État de la plateforme »
+     - Version : v2.4.0.
+     - Environnement : Production.
+     - Autres informations de déploiement.
+
+  7. Carte « Sécurité »
+     - Informations et réglages de sécurité de la plateforme.
+
+  8. Carte « Journal d'audit »
+     - Dernières actions sur la plateforme, avec détail et ancienneté :
+         Connexion administrateur — Nadia Rakoto · owner@altiora-prest.com —
+         il y a 12 min.
+         Organisation créée — Horizon Conseil · essai Pro — il y a 2 h.
+         Plan modifié — Nova Industries · Enterprise — hier.
+         Facture réglée — INV-2026-112 · 6 450 000 Ar — il y a 2 jours.
+
+Remarque :
+  Les réglages sont conservés en mémoire pendant la session. Ils ne sont pas
+  envoyés à un backend dans cette version.
+
+
+================================================================================
+11. MODE D'EMPLOI — ADMINISTRATEUR CLIENT
+================================================================================
+
+Après connexion, l'admin arrive sur / (tableau de bord).
+Menu :
+  - Tableau de bord
+  - Projets
+  - Activités
+  - Équipe
+  - Rapports
+  - Assistant IA
+  - Abonnement
+  - Notifications
+  - Paramètres
+
+11.1 Tableau de bord (/)
+------------------------
+  1. Message de bienvenue personnalisé.
+  2. Bandeau d'abonnement (admin uniquement) :
+       - Plan actuel (ex. Pro), badge Actif.
+       - Sièges utilisés / total.
+       - Date de renouvellement.
+       - Lien « Gérer mon abonnement » vers /billing.
+  3. Indicateurs : Total projets, Projets en cours, Projets terminés, Projets en
+     retard.
+  4. Graphique d'évolution des projets.
+  5. Répartition des statuts (anneau).
+  6. Charge des tâches (barres).
+  7. Activités récentes.
+  8. Prochaines échéances.
+  9. Tableau des projets.
+
+11.2 Projets (/projects)
+------------------------
+  1. Cliquer sur « Projets » dans le menu.
+  2. Utiliser la barre de filtres :
+       - Rechercher un projet... (nom ou description).
+       - Filtre statut : Tous les statuts, En cours, Terminés, En attente,
+         Archivés.
+       - Filtre priorité : Toutes priorités, Urgent, Haute, Moyenne, Basse.
+       - Tri : Plus récents, Plus anciens, Nom (A-Z), Progression, Échéance.
+       - Bascule tableau / cartes.
+  3. Créer un projet :
+       - Cliquer sur « Nouveau projet ».
+       - Renseigner :
+           Nom du projet.
+           Description.
+           Priorité (Basse, Moyenne, Haute, Urgent).
+           Date d'échéance.
+       - Valider.
+       - Le projet apparaît en tête de liste.
+  4. Supprimer un projet :
+       - Menu d'actions de la ligne ou de la carte.
+       - Choisir « Supprimer ».
+       - Confirmer dans la fenêtre.
+  5. Ouvrir un projet :
+       - Cliquer sur le nom ou « Voir ».
+       - La page de détail s'ouvre.
+
+11.3 Détail d'un projet (/projects/:id)
+---------------------------------------
+  En-tête :
+    - Lien « Retour aux projets ».
+    - Nom du projet, badges de statut et de priorité.
+    - Description.
+    - Boutons « Modifier » et « Supprimer » (démonstration pour l'édition).
+
+  Trois cartes :
+    - Progression globale (pourcentage).
+    - Échéance.
+    - Nombre de membres.
+
+  Onglets :
+    1. Vue d'ensemble :
+       - Informations générales : description, date de début, échéance, date de
+         création, date de mise à jour.
+       - Équipe : responsable et membres.
+    2. Activités :
+       - Liste des activités du projet avec échéance et statut.
+    3. Membres :
+       - Responsable (badge Responsable) et membres (badge Membre).
+    4. Fichiers :
+       - État vide : « Le partage de fichiers sera bientôt disponible. »
+    5. Historique :
+       - État vide : « L'historique des modifications s'affichera ici. »
+
+  Suppression :
+    - Bouton « Supprimer » → confirmation → retour à la liste.
+
+11.4 Activités (/activities)
+----------------------------
+  1. La page affiche « Activités » pour un admin ou un manager.
+  2. Barre de filtres organisée en deux zones :
+       - Recherche à gauche.
+       - Libellé « Filtres » et bascule tableau/cartes à droite.
+       - Quatre filtres alignés sur une grille :
+           Projet (tous les projets accessibles).
+           Statut (À faire, En cours, Terminés, Bloqués).
+           Priorité (Urgent, Haute, Moyenne, Basse).
+           Tri (Plus récents, Plus anciens, Titre A-Z, Progression, Échéance).
+  3. Vue tableau :
+       Colonnes : Activité, Projet, Progression, Statut, Priorité, Échéance,
+       Actions.
+  4. Vue cartes :
+       Chaque carte présente le titre, le projet, la progression, le statut, la
+       priorité et l'échéance.
+  5. Créer une activité :
+       - Cliquer sur « Nouvelle activité ».
+       - Renseigner :
+           Titre.
+           Description.
+           Projet.
+           Priorité.
+           Échéance.
+       - Valider.
+  6. Supprimer :
+       - Menu d'actions → Supprimer → confirmer.
+
+11.5 Équipe (/users) — admin uniquement
+---------------------------------------
+  1. Indicateurs et liste des membres de l'organisation.
+  2. Filtres :
+       - Recherche.
+       - Rôle : Tous les rôles, Admin client, Responsable, Membre.
+       - Statut : Actifs, Inactifs.
+  3. Créer un utilisateur :
+       - Cliquer sur « Nouvel utilisateur ».
+       - Renseigner :
+           Nom complet.
+           Email.
+           Rôle (Membre, Responsable, Admin client).
+       - Valider.
+  4. Supprimer un utilisateur :
+       - Menu d'actions → Supprimer → confirmer.
+  5. Un manager ou un membre n'a pas accès à cette page.
+
+11.6 Rapports (/reports)
+------------------------
+  1. Choisir une période via le sélecteur en haut à droite.
+  2. Lire les quatre indicateurs :
+       - Taux de réussite : 75 %.
+       - Projets en retard : 2.
+       - Temps moyen : 12 jours.
+       - Productivité : 89 %.
+  3. Analyser :
+       - le graphique d'évolution mensuelle ;
+       - la répartition des statuts ;
+       - la répartition des priorités ;
+       - le tableau récapitulatif des projets.
+  4. Les données sont des données de démonstration ; le sélecteur de période
+     modifie la période sélectionnée dans l'interface.
+
+11.7 Assistant IA (/ai)
+-----------------------
+  1. Ouvrir « Assistant IA ».
+  2. Attendre l'initialisation.
+  3. Saisir une question dans la zone de message, puis envoyer.
+  4. L'assistant affiche « en train d'écrire », puis répond.
+  5. Le panneau de droite propose des suggestions ; un clic sur une suggestion
+     envoie la question.
+  6. Les réponses sont simulées localement (src/mocks/aiMessages.ts).
+
+11.8 Notifications (/notifications)
+-----------------------------------
+  1. Le compteur de non-lues s'affiche dans l'en-tête.
+  2. Filtres :
+       - Type : Tous les types, Projets, Activités, Commentaires, Échéances,
+         Assistant IA, Utilisateurs.
+       - Statut : Toutes, Non lues, Lues.
+  3. Actions :
+       - « Tout marquer comme lu ».
+       - Cliquer sur une notification pour la marquer comme lue.
+       - Supprimer une notification.
+  4. État vide : « Aucune notification ».
+
+11.9 Abonnement & facturation (/billing) — admin uniquement
+-----------------------------------------------------------
+  1. Consulter les quatre indicateurs :
+       - Plan actuel.
+       - Sièges utilisés (ex. 18/25).
+       - Prochaine facture (en MGA).
+       - Renouvellement.
+  2. Carte « Mon abonnement » :
+       - Organisation et plan.
+       - Facturation mensuelle en MGA.
+       - Badge Actif.
+       - Utilisation des sièges et sièges disponibles.
+       - Projets actifs, membres, stockage.
+  3. Carte « Moyen de paiement » :
+       - Carte Visa de démonstration •••• 4242.
+       - Bouton « Mettre à jour la carte » (démonstration).
+       - Message de sécurité.
+  4. Changer de plan :
+       - Comparer Starter, Pro et Enterprise (tarifs en MGA et fonctionnalités).
+       - Cliquer sur « Choisir ce plan ».
+       - Cliquer sur « Confirmer le changement de plan ».
+       - Une alerte confirme l'enregistrement de la demande.
+  5. Historique des factures :
+       - Colonnes : Facture, Période, Montant, Statut, Téléchargement.
+       - Bouton PDF (démonstration).
+  6. Le bouton « Télécharger les factures » est présent dans l'en-tête
+     (démonstration).
+
+11.10 Paramètres (/settings)
+----------------------------
+  Sections accessibles à l'admin :
+    1. Organisation (par défaut pour l'admin).
+    2. Profil.
+    3. Notifications.
+    4. Sécurité.
+    5. Préférences.
+    6. Intégrations.
+
+  1. Organisation :
+     - Profil de l'organisation : nom, email de contact, pays, site web.
+     - Identifiant de l'organisation.
+     - Bouton « Enregistrer » (simulation avec message de succès).
+     - Abonnement : plan actuel, bouton « Gérer l'abonnement », sièges utilisés,
+       prochaine facturation, montant mensuel en MGA.
+     - Zone de danger :
+         Transférer la propriété (bouton).
+         Supprimer l'organisation (confirmation).
+
+  2. Profil :
+     - Avatar et informations du compte.
+     - Nom complet.
+     - Email.
+     - Bio.
+     - Bouton d'enregistrement.
+     - Actions sur la photo de profil.
+
+  3. Notifications :
+     - Notifications par email.
+     - Notifications push.
+     - Alertes de projet.
+     - Rappels d'échéance.
+     - Commentaires.
+     - Interrupteurs activés/désactivés.
+
+  4. Sécurité :
+     - Mot de passe actuel.
+     - Nouveau mot de passe.
+     - Confirmation du nouveau mot de passe.
+     - Bouton de mise à jour.
+     - Informations de sécurité du compte.
+
+  5. Préférences :
+     - Thème : Clair, Sombre, Système.
+     - Langue.
+     - Fuseau horaire (Indian/Antananarivo par défaut).
+     - Mode compact.
+     - Animations.
+
+  6. Intégrations :
+     - Google Calendar.
+     - Slack.
+     - GitHub.
+     - Autres outils listés avec un état connecté/déconnecté et un bouton
+       d'action.
+
+
+================================================================================
+12. MODE D'EMPLOI — MANAGER (RESPONSABLE)
+================================================================================
+
+Le manager dispose d'un menu réduit :
+  - Tableau de bord
+  - Projets
+  - Activités
+  - Rapports
+  - Assistant IA
+  - Notifications
+  - Paramètres
+
+Différences avec l'admin :
+  - Pas d'accès à « Équipe » (/users) : la route est protégée.
+  - Pas d'accès à « Abonnement » (/billing).
+  - Pas de section « Organisation » dans les paramètres.
+  - Accès complet aux projets, activités, rapports et à l'assistant IA.
+  - Le tableau de bord est la vue admin/manager (sans bandeau d'abonnement).
+
+Utilisation :
+  1. Se connecter avec un compte manager (à ajouter côté backend ou mocks).
+  2. Le menu affiche les entrées ci-dessus.
+  3. Les procédures projets, activités, rapports, assistant IA et notifications
+     sont identiques à celles décrites pour l'administrateur client
+     (sections 11.2, 11.4, 11.6, 11.7, 11.8).
+  4. Les paramètres personnels sont identiques, sans l'onglet Organisation
+     (section 11.10, points 2 à 6).
+
+
+================================================================================
+13. MODE D'EMPLOI — MEMBRE
+================================================================================
+
+Après connexion, le membre arrive sur « Mon espace » (/).
+Menu :
+  - Mon espace
+  - Mes projets
+  - Mes tâches
+  - Assistant IA
+  - Notifications
+  - Paramètres
+
+13.1 Mon espace (/)
+--------------------
+  1. Message de bienvenue personnalisé.
+  2. Quatre indicateurs :
+       - Mes projets.
+       - À traiter.
+       - En cours.
+       - Terminées.
+  3. Carte « Mes projets » :
+       - Projets auxquels le membre participe.
+       - Nom, description, statut, progression, échéance.
+       - Lien « Tout voir » vers /projects.
+  4. Carte « Mes tâches » :
+       - Les cinq premières tâches assignées.
+       - Titre, statut, priorité, échéance.
+       - Lien « Voir mes tâches » vers /activities.
+  5. Carte « Prochaines échéances » :
+       - Tâches à venir, avec date et priorité.
+  6. Carte « Mon équipe » :
+       - Collaborateurs des projets du membre.
+       - Badge « Vous » sur le membre connecté.
+       - Nombre de collaborateurs.
+
+13.2 Mes projets (/projects)
+----------------------------
+  1. La page affiche uniquement les projets où le membre est propriétaire ou
+     membre.
+  2. Filtres et tri identiques à la page Projets.
+  3. Le bouton « Nouveau projet » n'est pas affiché.
+  4. Un clic sur un projet ouvre sa page de détail (selon les données
+     accessibles).
+
+13.3 Mes tâches (/activities)
+-----------------------------
+  1. La page affiche uniquement les activités des projets visibles.
+  2. Barre de filtres organisée :
+       - Recherche.
+       - Filtres projet, statut, priorité, tri.
+       - Bascule tableau/cartes.
+  3. Le bouton « Nouvelle tâche » permet de créer une tâche (démonstration).
+  4. Suppression avec confirmation, comme pour les autres rôles.
+
+13.4 Assistant IA (/ai)
+-----------------------
+  Identique à la section 11.7.
+
+13.5 Notifications (/notifications)
+-----------------------------------
+  Identique à la section 11.8.
+
+13.6 Paramètres (/settings)
+---------------------------
+  Sections accessibles :
+    - Profil.
+    - Notifications.
+    - Sécurité.
+    - Préférences.
+    - Intégrations.
+
+  La section « Organisation » n'est pas affichée pour un membre.
+
+
+================================================================================
+14. RÉFÉRENCE DES FORMULAIRES ET FENÊTRES MODALES
+================================================================================
+
+14.1 Connexion
+--------------
+  Champs :
+    - Email professionnel (obligatoire, format email).
+    - Mot de passe (obligatoire, masqué).
+    - Case « Se souvenir de moi » (cochée par défaut).
+  Actions :
+    - « Se connecter ».
+    - « Mot de passe oublié ? ».
+    - Trois boutons de démonstration.
+    - Lien « Créer mon organisation ».
+
+14.2 Inscription
+----------------
+  Champs :
+    - Nom de l'entreprise.
+    - Nom complet de l'administrateur.
+    - Email professionnel.
+    - Mot de passe (8 caractères minimum).
+    - Case d'acceptation des conditions (obligatoire).
+  Actions :
+    - « Créer mon organisation ».
+    - Lien vers la connexion.
+
+14.3 Mot de passe oublié
+------------------------
+  Champs :
+    - Adresse e-mail.
+  Actions :
+    - « Demander la réinitialisation ».
+    - Retour à la connexion.
+
+14.4 Création de projet
+-----------------------
+  Champs :
+    - Nom du projet (obligatoire).
+    - Description.
+    - Priorité : Basse, Moyenne, Haute, Urgent.
+    - Date d'échéance.
+  Actions :
+    - Annuler.
+    - Créer le projet.
+  Comportement :
+    - Validation des champs.
+    - Message d'erreur si nécessaire.
+    - Ajout immédiat en tête de liste.
+
+14.5 Création d'activité / de tâche
+-----------------------------------
+  Champs :
+    - Titre (obligatoire).
+    - Description.
+    - Projet (liste des projets accessibles ; projet présélectionné si la page
+      est ouverte depuis un projet).
+    - Priorité.
+    - Échéance.
+  Actions :
+    - Annuler.
+    - Créer l'activité.
+  Comportement :
+    - Statut initial : « À faire ».
+    - Progression initiale : 0 %.
+
+14.6 Création d'utilisateur (admin client)
+------------------------------------------
+  Champs :
+    - Nom complet (obligatoire).
+    - Email (obligatoire, format email).
+    - Rôle : Membre, Responsable, Admin client.
+  Actions :
+    - Annuler.
+    - Créer l'utilisateur.
+  Comportement :
+    - Ajout dans la liste des utilisateurs.
+    - Message d'erreur en cas de champ invalide.
+
+14.7 Création d'organisation (super admin)
+------------------------------------------
+  Champs :
+    - Nom de l'organisation.
+    - Administrateur (nom complet).
+    - Email administrateur.
+    - Pays.
+    - Sièges.
+    - Plan initial (Starter, Pro, Enterprise) avec tarifs MGA.
+  Actions :
+    - Annuler.
+    - Créer l'organisation.
+  Comportement :
+    - Essai de 14 jours.
+    - Statut initial : En essai.
+    - Ajout en tête de la liste.
+
+14.8 Invitation d'un membre éditeur (super admin)
+-------------------------------------------------
+  Champs :
+    - Nom complet.
+    - Email professionnel.
+    - Rôle plateforme : Support client, Finance, Super administrateur.
+  Actions :
+    - Annuler.
+    - Envoyer l'invitation.
+  Comportement :
+    - Ajout dans l'équipe éditeur.
+    - Message d'erreur si l'email est invalide ou déjà utilisé.
+
+14.9 Confirmation de suppression
+--------------------------------
+  Fenêtre générique :
+    - Titre : « Supprimer le projet ? », « Supprimer l'activité ? »,
+      « Supprimer l'utilisateur ? », « Supprimer l'organisation ? ».
+    - Description rappelant l'élément concerné et le caractère définitif.
+    - Boutons : Annuler, Supprimer.
+    - État de chargement pendant la suppression.
+
+14.10 Détails d'une organisation
+--------------------------------
+  Fenêtre en lecture seule présentant :
+    - Nom, identifiant, plan, statut.
+    - Propriétaire et email.
+    - Pays, sièges, MRR, dates.
+    - Actions disponibles (suspendre/réactiver, supprimer).
+
+
+================================================================================
+15. TARIFS, PLANS ET ABONNEMENTS
+================================================================================
+
+15.1 Devise
+-----------
+  Tous les prix sont affichés en ariary malgache (Ar / MGA), avec un taux
+  indicatif de 1 € = 5 000 Ar.
+
+15.2 Tarifs mensuels
+--------------------
+  ┌────────────┬──────────────────────┬────────────────────────────────────┐
+  │ Plan       │ Prix mensuel         │ Inclus                             │
+  ├────────────┼──────────────────────┼────────────────────────────────────┤
+  │ Starter    │ 245 000 Ar / mois    │ 5 utilisateurs, 10 projets actifs, │
+  │            │                      │ rapports essentiels, support email │
+  │ Pro        │ 1 245 000 Ar / mois  │ 30 utilisateurs, projets illimités,│
+  │            │                      │ rapports avancés, assistant IA,    │
+  │            │                      │ support prioritaire                │
+  │ Enterprise │ 4 950 000 Ar / mois  │ Utilisateurs illimités, SSO et     │
+  │            │                      │ sécurité avancée, SLA 99,9 %,      │
+  │            │                      │ account manager dédié              │
+  └────────────┴──────────────────────┴────────────────────────────────────┘
+
+15.3 Statuts d'abonnement d'une organisation
+--------------------------------------------
+  - Active : abonnement en cours, facturation normale.
+  - En essai : période d'essai gratuite (14 jours par défaut).
+  - Suspendue : accès bloqué, réactivation possible depuis la console.
+
+15.4 Statuts de facture
+-----------------------
+  - Payée : règlement reçu.
+  - En attente : facture émise, paiement attendu.
+  - Échouée : paiement refusé ou impossible.
+
+15.5 Bon à savoir
+-----------------
+  - Le MRR (Monthly Recurring Revenue) est le revenu récurrent mensuel.
+  - L'ARR (Annual Recurring Revenue) est la projection annuelle du MRR.
+  - Les montants de référence sont stockés en euros dans les mocks, puis
+    convertis à l'affichage. Cela permet de changer le taux ou la devise sans
+    réécrire toutes les données.
+
+
+================================================================================
+16. DONNÉES DE DÉMONSTRATION (MOCKS)
+================================================================================
+
+16.1 Où se trouvent les données
+-------------------------------
+  src/mocks/
+    - demoAccounts.ts    : comptes de connexion de démonstration.
+    - projects.ts        : projets.
+    - activities.ts      : activités / tâches.
+    - users.ts           : utilisateurs de l'organisation cliente.
+    - organizations.ts   : organisations clientes.
+    - platform.ts        : statistiques plateforme, revenus, factures, équipe.
+    - notifications.ts   : notifications.
+    - reports.ts         : données des rapports.
+    - dashboardStats.ts  : statistiques du tableau de bord.
+    - aiMessages.ts      : messages et réponses de l'assistant IA.
+
+16.2 Comportement
+-----------------
+  - Les pages simulent un temps de chargement (environ 600 à 900 ms) avant
+    d'afficher les données.
+  - Les créations et suppressions modifient l'état local de la page. Elles sont
+    perdues au rechargement de la page.
+  - La connexion et la session sont persistées dans le navigateur.
+  - Le thème est persisté dans le navigateur.
+
+16.3 Réinitialiser la démonstration
+-----------------------------------
+  Pour repartir de zéro :
+  1. Se déconnecter via le menu du profil.
+  2. Ou, dans la console du navigateur :
+       localStorage.clear(); sessionStorage.clear();
+  3. Recharger la page (Ctrl + Shift + R).
+  4. Se reconnecter avec un compte de démonstration.
+
+16.4 Ajouter un compte manager de démonstration (optionnel)
+-----------------------------------------------------------
+  Dans src/mocks/demoAccounts.ts, dupliquer un compte existant et adapter :
+    id, label, description, email, password, role: 'manager', user { ... }.
+  Puis redémarrer le serveur de développement. Le bouton de connexion rapide
+  n'affichera pas automatiquement ce compte, mais la connexion par email et mot
+  de passe fonctionnera.
+
+
+================================================================================
+17. SÉCURITÉ, RÔLES ET PERMISSIONS
+================================================================================
+
+17.1 Important : sécurité côté front-end
+----------------------------------------
+  Les contrôles de rôle de cette application servent uniquement à adapter
+  l'affichage (menu, pages, boutons). Ils ne constituent PAS une protection de
+  sécurité.
+
+  Un utilisateur peut modifier le JavaScript dans son navigateur. Par
+  conséquent, un vrai backend doit impérativement vérifier :
+    - l'identité de l'utilisateur ;
+    - son rôle ;
+    - son organisation (isolation multi-tenant) ;
+    - les droits sur la ressource demandée.
+
+  Cette mise en garde est également rappelée dans src/utils/permissions.ts.
+
+17.2 Hiérarchie des rôles côté interface
+----------------------------------------
+  member (0) < manager (1) < admin (2) < super_admin (3)
+
+  Helpers disponibles :
+    - hasRole(userRole, requiredRole)
+    - isSuperAdmin(role)
+    - isClientAdmin(role)
+    - canManageUsers(role)
+
+17.3 Protection des routes
+--------------------------
+  - /login, /register, /forgot-password : publiques.
+  - Routes authentifiées : /, /projects, /projects/:id, /activities, /reports,
+    /ai, /notifications, /settings.
+  - /users et /billing : admin uniquement.
+  - /platform et ses sous-pages : super_admin uniquement.
+  - Toute URL inconnue redirige vers /.
+
+17.4 Bonnes pratiques recommandées pour la production
+-----------------------------------------------------
+  - Servir l'application en HTTPS.
+  - Utiliser des cookies HttpOnly / SameSite pour la session (withCredentials
+    est déjà activé côté Axios).
+  - Ajouter une protection CSRF si les cookies sont utilisés.
+  - Ne jamais stocker de données sensibles dans localStorage.
+  - Mettre en place une expiration de session côté serveur.
+  - Journaliser les actions sensibles (création, suppression, changement de
+    plan, suspension).
+  - Valider toutes les entrées côté serveur, même si le front les valide déjà.
+  - Limiter les tentatives de connexion.
+
+
+================================================================================
+18. PERSONNALISATION DE LA PLATEFORME
+================================================================================
+
+18.1 Changer le nom, le domaine, l'email de support
+---------------------------------------------------
+  Éditer src/constants/brand.ts.
+
+18.2 Changer les tarifs ou le taux de conversion
+------------------------------------------------
+  Éditer src/utils/currency.ts :
+    - EUR_TO_MGA ;
+    - PLAN_PRICES_EUR.
+
+18.3 Changer les libellés des rôles
+-----------------------------------
+  Éditer src/constants/roles.ts :
+    - ROLE_LABELS ;
+    - ROLE_SHORT_LABELS ;
+    - ROLE_DESCRIPTIONS.
+
+18.4 Changer les menus
+----------------------
+  Éditer src/constants/routes.ts, objet NAV_ITEMS_BY_ROLE.
+
+18.5 Changer les couleurs
+-------------------------
+  Éditer les variables CSS dans src/index.css (thèmes clair et sombre).
+
+18.6 Changer le logo
+--------------------
+  Le composant se trouve dans src/components/brand/BrandLogo.tsx.
+
+18.7 Changer les données de démonstration
+-----------------------------------------
+  Éditer les fichiers de src/mocks/.
+
+18.8 Brancher un vrai backend
+-----------------------------
+  1. Définir VITE_API_URL dans un fichier .env.
+  2. Implémenter les endpoints attendus :
+       POST /auth/login
+       POST /auth/logout
+       GET  /auth/me
+       (puis les endpoints utilisateurs, projets, activités, etc. si les
+       services correspondants sont utilisés).
+  3. Adapter les services dans src/services/.
+  4. Remplacer progressivement les imports de src/mocks/ par des appels API.
+  5. Vérifier la gestion des erreurs (401, 403, 404, 422) et des jetons CSRF.
+
+
+================================================================================
+19. TESTS, BUILD ET DÉPLOIEMENT
+================================================================================
+
+19.1 Lancer les tests
+---------------------
+      pnpm test:run
+
+  Résultat attendu : 1 fichier de test, 5 tests réussis (Button.test.tsx).
+
+19.2 Lancer le lint
+-------------------
+      pnpm lint
+
+  Objectif : aucune erreur ESLint.
+
+19.3 Construire pour la production
+----------------------------------
+      pnpm build
+
+  Résultat : dossier dist/ prêt à être servi par un hébergeur statique.
+
+19.4 Prévisualiser
+------------------
+      pnpm preview
+
+19.5 Déployer
+-------------
+  L'application est une SPA (Single Page Application). Il faut :
+    1. Servir le contenu de dist/.
+    2. Configurer une redirection de toutes les URLs vers index.html, afin que
+       React Router fonctionne lors d'un rafraîchissement direct.
+       Exemple Nginx :
+         location / {
+           try_files $uri $uri/ /index.html;
+         }
+       Exemple Apache (.htaccess) :
+         RewriteEngine On
+         RewriteCond %{REQUEST_FILENAME} !-f
+         RewriteCond %{REQUEST_FILENAME} !-d
+         RewriteRule . /index.html [L]
+  3. Définir VITE_API_URL si un backend est utilisé.
+  4. Servir en HTTPS.
+
+19.6 Vérifications avant livraison
+----------------------------------
+  - pnpm lint : OK.
+  - pnpm build : OK.
+  - pnpm test:run : OK.
+  - Connexion avec les trois comptes de démonstration : OK.
+  - Navigation sur toutes les pages de chaque rôle : OK.
+  - Affichage des montants en MGA : OK.
+  - Test sur mobile (menu hamburger, tableaux défilants) : OK.
+  - Test du thème clair et sombre : OK.
+  - Rafraîchissement direct d'une URL profonde (ex. /platform/settings) : OK
+    grâce à la redirection serveur.
+
+
+================================================================================
+20. DÉPANNAGE ET QUESTIONS FRÉQUENTES
+================================================================================
+
+20.1 « La page semble vide »
+----------------------------
+  Causes possibles :
+    - La page est en cours de chargement (lazy loading). Attendre l'écran
+      « Chargement de la page… ».
+    - Une ancienne version est servie par un serveur de développement obsolète.
+    - Le navigateur a gardé un ancien cache.
+    - L'utilisateur n'a pas le rôle requis et a été redirigé.
+
+  Solutions :
+    1. Vérifier l'URL et le rôle connecté.
+    2. Recharger avec Ctrl + Shift + R (ou Cmd + Shift + R sur Mac).
+    3. Redémarrer le serveur : arrêter puis relancer pnpm dev.
+    4. Vérifier la console du navigateur (F12) pour une erreur.
+    5. Se déconnecter et se reconnecter.
+
+20.2 « Impossible de se connecter avec mon propre email »
+---------------------------------------------------------
+  Sans backend, seuls les comptes de démonstration fonctionnent :
+    owner@altiora-prest.com / altiora2026
+    admin@acme.com / demo1234
+    agathe@acme.com / demo1234
+
+  Pour utiliser un autre compte, brancher un backend ou ajouter le compte dans
+  src/mocks/demoAccounts.ts.
+
+20.3 « Le mot de passe oublié n'envoie aucun email »
+----------------------------------------------------
+  C'est normal : l'envoi est simulé. Un backend d'envoi d'emails est nécessaire
+  pour un fonctionnement réel.
+
+20.4 « L'inscription ne crée pas de compte »
+--------------------------------------------
+  C'est normal : le formulaire simule la création puis renvoie vers la
+  connexion. Brancher un backend pour une création réelle.
+
+20.5 « Les créations/disparitions ne sont pas conservées »
+----------------------------------------------------------
+  Les données sont locales et en mémoire. Un rechargement réinitialise la
+  liste. Un backend est nécessaire pour la persistance.
+
+20.6 « Les montants ne sont pas en MGA »
+----------------------------------------
+  Vérifier que les écrans concernés utilisent formatMGA / formatMGAShort de
+  src/utils/currency.ts. Vider le cache et recharger.
+
+20.7 « Le build échoue avec une erreur TypeScript »
+---------------------------------------------------
+  Lire le message : il indique le fichier et la ligne. Corriger le type, puis
+  relancer pnpm build. Les erreurs courantes concernent les callbacks de
+  graphiques Chart.js (typage des tooltips) ou des imports inutilisés.
+
+20.8 « Le port 5173 est déjà utilisé »
+--------------------------------------
+  Lancer sur un autre port :
+      pnpm dev --port 5174
+  Ou arrêter le processus qui occupe le port.
+
+20.9 « Le menu ne s'affiche pas sur mobile »
+--------------------------------------------
+  Cliquer sur le bouton hamburger en haut à gauche. Le menu s'ouvre en panneau
+  latéral ; un clic sur l'overlay ou sur la croix le ferme.
+
+20.10 « Les tableaux débordent sur petit écran »
+------------------------------------------------
+  Les tableaux sont placés dans des conteneurs à défilement horizontal. Faire
+  défiler horizontalement le tableau. La bascule « cartes » peut aussi être
+  utilisée sur les pages Projets et Activités.
+
+20.11 « La session se perd à la fermeture du navigateur »
+---------------------------------------------------------
+  L'option « Se souvenir de moi » était probablement décochée : la session est
+  alors stockée dans sessionStorage et disparaît avec l'onglet. La cocher pour
+  conserver la session dans localStorage.
+
+20.12 « Le thème revient au sombre »
+------------------------------------
+  Le thème par défaut est sombre. Choisir un thème dans Paramètres →
+  Préférences ou via le bouton de l'en-tête ; le choix est mémorisé dans
+  localStorage (clé « theme »).
+
+
+================================================================================
+21. LIMITES ACTUELLES ET ÉVOLUTIONS PRÉVUES
+================================================================================
+
+21.1 Limites de cette version
+-----------------------------
+  - Pas de backend : données locales, pas de persistance réelle.
+  - Inscription et mot de passe oublié simulés.
+  - Téléchargement de factures et export de revenus non fonctionnels (boutons
+    de démonstration).
+  - Recherche globale de l'en-tête non connectée.
+  - Assistant IA simulé (réponses prédéfinies).
+  - Partage de fichiers et historique de projet non implémentés (états vides).
+  - « Modifier » un projet et « Mettre à jour la carte » sont des actions de
+    démonstration.
+  - Pas de paiement réel.
+  - Pas de notifications en temps réel.
+  - Pas de compte manager de démonstration fourni.
+
+21.2 Évolutions naturelles
+--------------------------
+  - Branchement API complète (auth, projets, activités, utilisateurs,
+    organisations, facturation).
+  - Paiement en ligne (Stripe, Mobile Money, etc.).
+  - Génération réelle des factures PDF.
+  - Gestion des fichiers et historique d'audit.
+  - Notifications temps réel (WebSocket / SSE).
+  - Assistant IA connecté à un modèle réel.
+  - Recherche globale fonctionnelle.
+  - Internationalisation (français, anglais, malgache).
+  - Tests end-to-end (Playwright / Cypress).
+  - Observabilité (Sentry, analytics).
+  - Optimisation du découpage des chunks.
+
+
+================================================================================
+22. GLOSSAIRE
+================================================================================
+
+  - Activité : tâche ou action rattachée à un projet.
+  - Admin client : administrateur d'une entreprise abonnée.
+  - ARR : Annual Recurring Revenue, revenu récurrent annualisé.
+  - Churn / attrition : taux de perte de clients.
+  - Console éditeur : espace réservé à l'équipe ALTIORA-PREST.
+  - MGA / Ar : ariary malgache, devise d'affichage.
+  - Mock : donnée simulée utilisée sans backend.
+  - MRR : Monthly Recurring Revenue, revenu récurrent mensuel.
+  - Multi-tenant : une seule application servant plusieurs organisations
+    isolées.
+  - Plan : offre d'abonnement (Starter, Pro, Enterprise).
+  - Rôle : niveau d'accès d'un utilisateur (super_admin, admin, manager,
+    member).
+  - Siège : place utilisateur autorisée par le plan.
+  - SPA : Single Page Application, application web à page unique.
+  - Statut : état d'un projet, d'une activité, d'une organisation ou d'une
+    facture.
+  - Tenant : organisation cliente isolée dans la plateforme.
+
+
+================================================================================
+23. CHECKLIST DE RECETTE RAPIDE
+================================================================================
+
+  Authentification
+  [ ] La page /login s'affiche.
+  [ ] Les trois boutons de démonstration connectent correctement.
+  [ ] « Se souvenir de moi » coché conserve la session après fermeture.
+  [ ] « Se souvenir de moi » décoché perd la session à la fermeture de l'onglet.
+  [ ] La déconnexion ramène à /login.
+  [ ] /register valide les champs et renvoie vers /login.
+  [ ] /forgot-password affiche la confirmation.
+
+  Super administrateur
+  [ ] /platform affiche les indicateurs et les graphiques en MGA.
+  [ ] /platform/organizations : recherche, filtres, création, suspension,
+      réactivation, suppression.
+  [ ] /platform/subscriptions : plans et factures en MGA.
+  [ ] /platform/users : invitation et activation/désactivation.
+  [ ] /platform/settings : identité, facturation, plans, fonctionnalités, état,
+      sécurité, journal d'audit.
+  [ ] Les montants sont en Ar.
+
+  Administrateur client
+  [ ] Le tableau de bord affiche le bandeau d'abonnement.
+  [ ] /projects : filtres, tri, vues, création, suppression.
+  [ ] /projects/:id : onglets et informations.
+  [ ] /activities : filtres alignés, vues, création, suppression.
+  [ ] /users : filtres, création, suppression.
+  [ ] /reports : indicateurs et graphiques.
+  [ ] /ai : envoi de message et réponse.
+  [ ] /notifications : filtres, lecture, suppression.
+  [ ] /billing : plans et factures en MGA.
+  [ ] /settings : les six sections, dont Organisation.
+
+  Membre
+  [ ] / affiche les indicateurs personnels, mes projets, mes tâches.
+  [ ] /projects ne montre que les projets du membre, sans bouton de création.
+  [ ] /activities ne montre que les tâches des projets du membre.
+  [ ] /settings n'affiche pas la section Organisation.
+  [ ] /users et /billing sont inaccessibles (redirection).
+
+  Qualité
+  [ ] Thème clair et sombre.
+  [ ] Affichage mobile (menu hamburger, tableaux défilants).
+  [ ] Aucune erreur dans la console du navigateur.
+  [ ] pnpm lint : OK.
+  [ ] pnpm build : OK.
+  [ ] pnpm test:run : OK.
+
+
+================================================================================
+24. SUPPORT
+================================================================================
+
+  Email de support (défini dans src/constants/brand.ts) :
+      support@altiora-prest.com
+
+  Domaine :
+      altiora-prest.com
+
+  Documentation rapide :
+      README.md
+
+  Documentation complète :
+      DOCUMENTATION.txt (ce fichier)
+
+================================================================================
+                            FIN DU DOCUMENT
+================================================================================

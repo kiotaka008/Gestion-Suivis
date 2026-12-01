@@ -4,6 +4,8 @@ Front-end d'une plateforme SaaS multi-organisations de gestion de projets, de su
 
 > Interface React + TypeScript + Vite, pensée pour trois profils : l'éditeur de la plateforme, l'administrateur d'une entreprise cliente et les membres de son équipe.
 
+La documentation complète (présentation, stacks, architecture, mode d'emploi détaillé par rôle) est disponible dans [DOCUMENTATION.txt](./DOCUMENTATION.txt).
+
 ## Démarrage
 
 ```bash
@@ -35,6 +37,7 @@ Des boutons d'accès rapide sont également disponibles sur la page de connexion
 ## Fonctionnalités
 
 - Authentification par rôle avec session persistante (option « Se souvenir de moi »).
+- Tarifs et facturation affichés en ariary malgache (MGA), avec un taux indicatif de 1 € = 5 000 Ar.
 - Console éditeur : indicateurs SaaS, gestion multi-tenant, abonnements, factures et équipe plateforme.
 - Espace client : projets, activités, équipe, rapports, assistant IA, facturation.
 - Espace membre : tableau de bord personnel, projets et tâches filtrés.

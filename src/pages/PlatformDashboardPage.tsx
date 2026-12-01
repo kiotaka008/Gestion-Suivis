@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Line } from 'react-chartjs-2';
+import type { TooltipItem } from 'chart.js';
 import {
   Building2,
   Users,
@@ -107,7 +108,7 @@ export function PlatformDashboardPage() {
         padding: 12,
         cornerRadius: 8,
         callbacks: {
-          label: (context: { parsed: { y: number } }) => formatMGA(context.parsed.y),
+          label: (context: TooltipItem<'line'>) => formatMGA(context.parsed.y ?? 0),
         },
       },
     },

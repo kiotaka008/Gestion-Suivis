@@ -43,10 +43,9 @@ export function ActivitiesFilters({
 
   return (
     <div className="space-y-3">
-      {/* Ligne 1 : Recherche + Filtres principaux */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        {/* Recherche */}
-        <div className="relative w-full lg:w-72">
+      {/* Recherche + action d'affichage */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative w-full sm:max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="search"
@@ -57,62 +56,11 @@ export function ActivitiesFilters({
           />
         </div>
 
-        {/* Filtres alignés à droite */}
-        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
-          <div className="hidden items-center gap-1.5 text-xs text-muted-foreground md:flex">
+        <div className="flex items-center justify-between gap-3 sm:ml-auto">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <SlidersHorizontal className="h-4 w-4" />
             <span>Filtres</span>
           </div>
-
-          <Select
-            value={projectId}
-            onChange={(e) => onProjectChange(e.target.value)}
-            options={projectOptions}
-            wrapperClassName="w-auto"
-            className="w-auto min-w-44"
-          />
-
-          <Select
-            value={status}
-            onChange={(e) => onStatusChange(e.target.value)}
-            options={[
-              { value: 'all', label: 'Tous les statuts' },
-              { value: 'todo', label: 'À faire' },
-              { value: 'in_progress', label: 'En cours' },
-              { value: 'done', label: 'Terminés' },
-              { value: 'blocked', label: 'Bloqués' },
-            ]}
-            wrapperClassName="w-auto"
-            className="w-auto min-w-40"
-          />
-
-          <Select
-            value={priority}
-            onChange={(e) => onPriorityChange(e.target.value)}
-            options={[
-              { value: 'all', label: 'Toutes priorités' },
-              { value: 'urgent', label: 'Urgent' },
-              { value: 'high', label: 'Haute' },
-              { value: 'medium', label: 'Moyenne' },
-              { value: 'low', label: 'Basse' },
-            ]}
-            wrapperClassName="w-auto"
-            className="w-auto min-w-40"
-          />
-
-          <Select
-            value={sort}
-            onChange={(e) => onSortChange(e.target.value)}
-            options={[
-              { value: 'recent', label: 'Plus récents' },
-              { value: 'oldest', label: 'Plus anciens' },
-              { value: 'title', label: 'Titre (A-Z)' },
-              { value: 'progress', label: 'Progression' },
-              { value: 'dueDate', label: 'Échéance' },
-            ]}
-            wrapperClassName="w-auto"
-            className="w-auto min-w-40"
-          />
 
           <div className="flex h-10 items-center rounded-md border border-border bg-surface p-0.5">
             <button
@@ -141,6 +89,59 @@ export function ActivitiesFilters({
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Filtres alignés sur une grille régulière */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <Select
+          value={projectId}
+          onChange={(e) => onProjectChange(e.target.value)}
+          options={projectOptions}
+          wrapperClassName="w-full"
+          className="w-full"
+        />
+
+        <Select
+          value={status}
+          onChange={(e) => onStatusChange(e.target.value)}
+          options={[
+            { value: 'all', label: 'Tous les statuts' },
+            { value: 'todo', label: 'À faire' },
+            { value: 'in_progress', label: 'En cours' },
+            { value: 'done', label: 'Terminés' },
+            { value: 'blocked', label: 'Bloqués' },
+          ]}
+          wrapperClassName="w-full"
+          className="w-full"
+        />
+
+        <Select
+          value={priority}
+          onChange={(e) => onPriorityChange(e.target.value)}
+          options={[
+            { value: 'all', label: 'Toutes priorités' },
+            { value: 'urgent', label: 'Urgent' },
+            { value: 'high', label: 'Haute' },
+            { value: 'medium', label: 'Moyenne' },
+            { value: 'low', label: 'Basse' },
+          ]}
+          wrapperClassName="w-full"
+          className="w-full"
+        />
+
+        <Select
+          value={sort}
+          onChange={(e) => onSortChange(e.target.value)}
+          options={[
+            { value: 'recent', label: 'Plus récents' },
+            { value: 'oldest', label: 'Plus anciens' },
+            { value: 'title', label: 'Titre (A-Z)' },
+            { value: 'progress', label: 'Progression' },
+            { value: 'dueDate', label: 'Échéance' },
+          ]}
+          wrapperClassName="w-full"
+          className="w-full"
+        />
       </div>
     </div>
   );

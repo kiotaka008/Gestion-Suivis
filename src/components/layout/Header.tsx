@@ -60,7 +60,9 @@ export function Header({ onMenuClick }: HeaderProps) {
         <ThemeToggle />
 
         <button
-          onClick={() => navigate(ROUTES.NOTIFICATIONS)}
+          onClick={() =>
+            navigate(isPlatform ? ROUTES.PLATFORM : ROUTES.NOTIFICATIONS)
+          }
           className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} non lues)` : ''}`}
         >
@@ -90,7 +92,8 @@ export function Header({ onMenuClick }: HeaderProps) {
             {
               label: 'Mon profil',
               icon: <UserIcon className="h-4 w-4" />,
-              onClick: () => navigate(ROUTES.SETTINGS),
+              onClick: () =>
+                navigate(isPlatform ? ROUTES.PLATFORM_SETTINGS : ROUTES.SETTINGS),
             },
             {
               label: 'Paramètres',
