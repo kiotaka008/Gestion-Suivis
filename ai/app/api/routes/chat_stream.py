@@ -49,8 +49,12 @@ async def chat_stream(request: ChatRequest):
             yield "data: [DONE]\n\n"
 
         except Exception as e:
-            logger.error(f"Erreur dans le stream : {e}")
-            error_data = json.dumps({"error": "Erreur lors de la génération"})
+            # Log détaillé pour voir la vraie erreur
+            logger.error(f"Erreur dans le stream : {type(e).__name__} — {e}")
+            import traceback
+            logger.error(traceback.format_exc())
+            
+            error_data = json.dumps({"error": f"Erreur : {str(e)}"})
             yield f"data: {error_data}\n\n"
 
     return StreamingResponse(
