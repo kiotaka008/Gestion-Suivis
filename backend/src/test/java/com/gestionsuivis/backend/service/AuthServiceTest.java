@@ -17,11 +17,6 @@ import com.gestionsuivis.backend.security.ContexteOrganisation;
 import com.gestionsuivis.backend.security.JwtService;
 import com.gestionsuivis.backend.security.SecuriteProperties;
 import com.gestionsuivis.backend.security.UtilisateurCourant;
-import com.gestionsuivis.backend.security.VerificateurGoogle;
-import com.gestionsuivis.backend.dto.auth.ConnexionGoogleRequest;
-import org.springframework.security.oauth2.jwt.BadJwtException;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
 import com.gestionsuivis.backend.support.CaptureLogs;
 import com.gestionsuivis.backend.support.Donnees;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,7 +63,6 @@ class AuthServiceTest {
     private final UtilisateurCourant courant = mock(UtilisateurCourant.class);
     private final PasswordEncoder encodeur = new BCryptPasswordEncoder(4);
     private final List<Utilisateur> base = new ArrayList<>();
-    private final JwtDecoder decodeurGoogle = mock(JwtDecoder.class);
     private final AuditService audit = mock(AuditService.class);
     private Utilisateur utilisateur;
 
@@ -78,7 +72,7 @@ class AuthServiceTest {
         return new AuthService(utilisateurs, organisations,
                 new ExecuteurOrganisation(mock(PlatformTransactionManager.class)), encodeur, jwt,
                 new UtilisateurMapper(), courant, securite, audit,
-                Clock.fixed(MAINTENANT, ZoneOffset.UTC), new VerificateurGoogle("client-test", decodeurGoogle));
+                Clock.fixed(MAINTENANT, ZoneOffset.UTC));
     }
 
     @BeforeEach
@@ -197,64 +191,6 @@ class AuthServiceTest {
         assertThat(cree.organizationId()).isEqualTo(AUTRE_ORGANISATION);
     }
 
-    // ---------------------------------------------------------------- Google
-
-    @Test
-    void google_jetonValideAvecCompteExistant_connecte() {
-        when(decodeurGoogle.decode("jeton-google")).thenReturn(jwtGoogle("Rickael@Company.com", true));
-
-        AuthService.ResultatConnexion resultat = service(false)
-                .connecterAvecGoogle(new ConnexionGoogleRequest("jeton-google", null));
-
-        assertThat(resultat.utilisateur().id()).isEqualTo(utilisateur.getId());
-        assertThat(resultat.jeton()).isEqualTo("jeton-signe");
-        assertThat(utilisateur.getDerniereConnexion()).isEqualTo(MAINTENANT);
-    }
-
-    @Test
-    void google_jetonInvalideOuEmailNonVerifie_refuse() {
-        when(decodeurGoogle.decode("faux")).thenThrow(new BadJwtException("signature"));
-        when(decodeurGoogle.decode("non-verifie")).thenReturn(jwtGoogle("rickael@company.com", false));
-        AuthService service = service(false);
-
-        assertThatThrownBy(() -> service.connecterAvecGoogle(new ConnexionGoogleRequest("faux", null)))
-                .isInstanceOf(IdentifiantsInvalidesException.class);
-        assertThatThrownBy(() -> service.connecterAvecGoogle(new ConnexionGoogleRequest("non-verifie", null)))
-                .isInstanceOf(IdentifiantsInvalidesException.class);
-    }
-
-    @Test
-    void google_emailInconnu_refuseSansInscriptionEtCreeUnMembreSinon() {
-        when(decodeurGoogle.decode("nouveau")).thenReturn(jwtGoogle("nouveau@gmail.com", true));
-        when(utilisateurs.saveAndFlush(any())).thenAnswer(invocation -> {
-            Utilisateur cree = invocation.getArgument(0);
-            cree.setId(UUID.randomUUID());
-            cree.setOrganisationId(ContexteOrganisation.courante().orElseThrow());
-            base.add(cree);
-            return cree;
-        });
-
-        assertThatThrownBy(() -> service(false).connecterAvecGoogle(new ConnexionGoogleRequest("nouveau", null)))
-                .isInstanceOf(IdentifiantsInvalidesException.class).hasMessageContaining("Aucun compte");
-
-        AuthService.ResultatConnexion resultat = service(true)
-                .connecterAvecGoogle(new ConnexionGoogleRequest("nouveau", "autre"));
-        assertThat(resultat.utilisateur().email()).isEqualTo("nouveau@gmail.com");
-        assertThat(resultat.utilisateur().role()).isEqualTo(Role.EMPLOYE);
-        assertThat(resultat.utilisateur().organizationId()).isEqualTo(AUTRE_ORGANISATION);
-    }
-
-    @Test
-    void google_nonConfigure_renvoie403() {
-        AuthService sansGoogle = new AuthService(utilisateurs, organisations,
-                new ExecuteurOrganisation(mock(PlatformTransactionManager.class)), encodeur, jwt,
-                new UtilisateurMapper(), courant, SecuriteProperties.depuis(new MockEnvironment()),
-                mock(AuditService.class), Clock.systemUTC(), new VerificateurGoogle(null, null));
-
-        assertThatThrownBy(() -> sansGoogle.connecterAvecGoogle(new ConnexionGoogleRequest("x", null)))
-                .isInstanceOf(AccesInterditException.class);
-    }
-
     // ---------------------------------------------------------------- dernière connexion (AUD-002, S4)
     // Mockito vérifie l'enchaînement et l'absence d'écriture de l'entité ; la concurrence réelle
     // (désactivation validée pendant la connexion) ne se démontre que sur PostgreSQL.
@@ -315,19 +251,6 @@ class AuthServiceTest {
     }
 
     @Test
-    void google_compteDesactivePendantLaConnexion_refuseAvecLeMessageGoogleHabituel() {
-        when(decodeurGoogle.decode("jeton-google")).thenReturn(jwtGoogle("rickael@company.com", true));
-        when(utilisateurs.enregistrerConnexion(any(), any())).thenReturn(0);
-
-        assertThatThrownBy(() -> service(false).connecterAvecGoogle(new ConnexionGoogleRequest("jeton-google", null)))
-                .isInstanceOf(IdentifiantsInvalidesException.class)
-                .hasMessage("Aucun compte actif n'est associé à cet email Google. Contactez un administrateur.");
-
-        verify(jwt, never()).generer(any());
-        org.mockito.Mockito.verifyNoInteractions(audit);
-    }
-
-    @Test
     void compteDejaDesactive_refuseAvantToute_miseAJour() {
         utilisateur.setActif(false);
 
@@ -336,24 +259,6 @@ class AuthServiceTest {
 
         verify(utilisateurs, never()).enregistrerConnexion(any(), any());
         verify(jwt, never()).generer(any());
-    }
-
-    @Test
-    void google_connexionReussie_journalLoginGoogle() {
-        when(decodeurGoogle.decode("jeton-google")).thenReturn(jwtGoogle("rickael@company.com", true));
-
-        service(false).connecterAvecGoogle(new ConnexionGoogleRequest("jeton-google", null));
-
-        verify(utilisateurs).enregistrerConnexion(eq(utilisateur.getId()), eq(MAINTENANT));
-        verify(audit).journaliser(utilisateur.getId(), "login.google", AuditService.UTILISATEUR, utilisateur.getId());
-        assertThat(utilisateur.getDerniereConnexion()).isEqualTo(MAINTENANT);
-    }
-
-    private static Jwt jwtGoogle(String email, boolean verifie) {
-        return Jwt.withTokenValue("jeton").header("alg", "RS256").issuer("https://accounts.google.com")
-                .audience(List.of("client-test")).claim("email", email).claim("email_verified", verifie)
-                .claim("name", "Utilisateur Google").issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(600))
-                .build();
     }
 
     private Utilisateur compte(String email, UUID organisation) {

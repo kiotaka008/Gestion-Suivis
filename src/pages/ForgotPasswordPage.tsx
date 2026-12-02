@@ -8,15 +8,29 @@ import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { BrandLogo } from '../components/brand/BrandLogo';
 import { ROUTES } from '../constants/routes';
 import { APP_NAME } from '../constants/brand';
+import { authService } from '../services/authService';
+import { messageErreur } from '../hooks/useChargement';
 import arriere from '../assets/arriere.png';
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
-  const [showNotice, setShowNotice] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isSending, setIsSending] = useState(false);
 
-  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setShowNotice(true);
+    setError(null);
+    setSent(false);
+    setIsSending(true);
+    try {
+      await authService.forgotPassword(email.trim());
+      setSent(true);
+    } catch (err) {
+      setError(messageErreur(err));
+    } finally {
+      setIsSending(false);
+    }
   };
 
   return (
@@ -73,15 +87,19 @@ export function ForgotPasswordPage() {
             </h2>
 
             <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              Saisissez l'adresse e-mail associée à votre compte. Vous pourrez
-              ensuite recevoir les instructions de réinitialisation lorsque
-              ce service sera activé.
+              Saisissez l'adresse e-mail de votre compte : vous recevrez un lien,
+              valable 30 minutes, pour choisir un nouveau mot de passe.
             </p>
 
-            {showNotice && (
-              <Alert variant="warning" className="mt-5">
-                La réinitialisation du mot de passe n'est pas encore disponible.
-                Le service sera activé après son intégration au backend.
+            {error && (
+              <Alert variant="danger" className="mt-5">
+                {error}
+              </Alert>
+            )}
+            {sent && (
+              <Alert variant="success" className="mt-5">
+                Si un compte correspond à cette adresse, un email vient d'être envoyé. Pensez à vérifier vos
+                courriers indésirables.
               </Alert>
             )}
 
@@ -96,16 +114,17 @@ export function ForgotPasswordPage() {
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
-                  setShowNotice(false);
+                  setSent(false);
                 }}
                 required
               />
 
               <button
                 type="submit"
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-blue-600 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:from-indigo-600 hover:to-blue-700"
+                disabled={isSending}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-blue-600 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:from-indigo-600 hover:to-blue-700 disabled:opacity-60"
               >
-                Demander la réinitialisation
+                {isSending ? 'Envoi…' : 'Recevoir le lien'}
               </button>
             </form>
 

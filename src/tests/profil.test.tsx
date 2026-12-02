@@ -37,7 +37,6 @@ function Banc({ initial, suivant }: { initial: User | null; suivant?: User }) {
     isLoading: false,
     isAuthenticated: !!user,
     login: async () => undefined,
-    loginWithGoogle: async () => undefined,
     setUser: (u: User) => setUser(u),
     logout: async () => undefined,
     refresh: async () => undefined,

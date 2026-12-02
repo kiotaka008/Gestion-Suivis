@@ -19,10 +19,12 @@ import { ProgressBar } from '../components/ui/ProgressBar';
 import { EmptyState } from '../components/ui/EmptyState';
 import { useAuth } from '../hooks/useAuth';
 import { ROUTES } from '../constants/routes';
-import type { ActivityStatus, Priority, ProjectStatus } from '../types/models';
-import { mockProjects } from '../mocks/projects';
-import { mockActivities } from '../mocks/activities';
-import { mockUsers } from '../mocks/users';
+import type { Activity, ActivityStatus, Priority, Project, ProjectStatus, User } from '../types/models';
+import { Alert } from '../components/ui/Alert';
+import { Spinner } from '../components/ui/Spinner';
+import { projectService } from '../services/projectService';
+import { activityService } from '../services/activityService';
+import { useChargement } from '../hooks/useChargement';
 
 function projectStatusLabel(status: ProjectStatus) {
   switch (status) {
@@ -89,6 +91,13 @@ function priorityLabel(priority: Priority) {
   }
 }
 
+const charger = async () => {
+  const [projects, activities] = await Promise.all([projectService.listAll(), activityService.listAll()]);
+  return { projects, activities };
+};
+const AUCUN_PROJET: Project[] = [];
+const AUCUNE_ACTIVITE: Activity[] = [];
+
 function formatDate(date?: string) {
   if (!date) return '—';
   return new Date(date).toLocaleDateString('fr-FR', {
@@ -102,20 +111,14 @@ export function MemberDashboardPage() {
   const { user } = useAuth();
   const firstName = user?.name?.split(' ')[0] ?? 'vous';
 
-  const myProjects = useMemo(
-    () =>
-      mockProjects.filter(
-        (project) => project.ownerId === user?.id || project.memberIds.includes(user?.id ?? '')
-      ),
-    [user?.id]
-  );
-
-  const myProjectIds = useMemo(() => new Set(myProjects.map((project) => project.id)), [myProjects]);
-
+  const { data, error, isLoading } = useChargement(charger);
+  // Le backend ne renvoie que les projets et les activités visibles par le membre.
+  const myProjects = data?.projects ?? AUCUN_PROJET;
   const myActivities = useMemo(
-    () => mockActivities.filter((activity) => myProjectIds.has(activity.projectId)),
-    [myProjectIds]
+    () => (data?.activities ?? AUCUNE_ACTIVITE).filter((activity) => activity.assigneeId === user?.id),
+    [data, user?.id]
   );
+  const aFaire = myActivities.filter((activity) => activity.status !== 'done');
 
   const todoCount = myActivities.filter(
     (activity) => activity.status === 'todo' || activity.status === 'blocked'
@@ -124,8 +127,9 @@ export function MemberDashboardPage() {
   const doneCount = myActivities.filter((activity) => activity.status === 'done').length;
 
   const teammates = useMemo(() => {
-    const memberIds = new Set(myProjects.flatMap((project) => project.memberIds));
-    return mockUsers.filter((member) => memberIds.has(member.id));
+    const parId = new Map<string, User>();
+    myProjects.forEach((project) => project.members?.forEach((membre) => parId.set(membre.id, membre)));
+    return [...parId.values()];
   }, [myProjects]);
 
   const upcoming = useMemo(
@@ -137,12 +141,26 @@ export function MemberDashboardPage() {
     [myActivities]
   );
 
+  if (isLoading) {
+    return (
+      <Container className="flex justify-center py-16">
+        <Spinner size="lg" />
+      </Container>
+    );
+  }
+
   return (
     <Container className="py-6">
       <PageHeader
         title={`Bonjour, ${firstName}`}
         description="Voici votre espace de travail : vos projets, vos tâches et vos prochaines échéances."
       />
+
+      {error && (
+        <Alert variant="danger" className="mt-6">
+          {error}
+        </Alert>
+      )}
 
       <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -192,9 +210,10 @@ export function MemberDashboardPage() {
               />
             ) : (
               myProjects.map((project) => (
-                <div
+                <Link
                   key={project.id}
-                  className="rounded-lg border border-border p-4 transition-colors hover:bg-muted/30"
+                  to={`${ROUTES.PROJECTS}/${project.id}`}
+                  className="block rounded-lg border border-border p-4 transition-colors hover:bg-muted/30"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -217,7 +236,7 @@ export function MemberDashboardPage() {
                     <CalendarDays className="h-3.5 w-3.5" />
                     Échéance : {formatDate(project.dueDate)}
                   </div>
-                </div>
+                </Link>
               ))
             )}
           </CardContent>
@@ -229,15 +248,19 @@ export function MemberDashboardPage() {
             <CardDescription>Les actions qui vous concernent.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {myActivities.length === 0 ? (
+            {aFaire.length === 0 ? (
               <EmptyState
                 icon={<ListChecks className="h-6 w-6" />}
                 title="Aucune tâche"
                 description="Vos tâches assignées apparaîtront ici."
               />
             ) : (
-              myActivities.slice(0, 5).map((activity) => (
-                <div key={activity.id} className="rounded-lg border border-border p-3">
+              aFaire.slice(0, 5).map((activity) => (
+                <Link
+                  key={activity.id}
+                  to={`${ROUTES.ACTIVITIES}/${activity.id}`}
+                  className="block rounded-lg border border-border p-3 hover:bg-muted/30"
+                >
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-medium text-foreground">{activity.title}</p>
                     <Badge variant={activityStatusVariant(activity.status)}>
@@ -248,7 +271,7 @@ export function MemberDashboardPage() {
                     <span>{priorityLabel(activity.priority)}</span>
                     <span>{formatDate(activity.dueDate)}</span>
                   </div>
-                </div>
+                </Link>
               ))
             )}
             <Link
@@ -298,7 +321,7 @@ export function MemberDashboardPage() {
             ) : (
               teammates.map((member) => (
                 <div key={member.id} className="flex items-center gap-3">
-                  <Avatar name={member.name} size="sm" />
+                  <Avatar name={member.name} src={member.avatarUrl ?? undefined} size="sm" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-foreground">{member.name}</p>
                     <p className="truncate text-xs text-muted-foreground">{member.email}</p>

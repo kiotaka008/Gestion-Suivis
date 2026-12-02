@@ -1,10 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   CreditCard,
   CheckCircle2,
   Download,
   Receipt,
-  ShieldCheck,
   Users,
   CalendarClock,
   Sparkles,
@@ -25,13 +24,12 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/Table';
-import { useAuth } from '../hooks/useAuth';
-import { getOrganizationById } from '../mocks/organizations';
-import { platformInvoices } from '../mocks/platform';
-import { mockProjects } from '../mocks/projects';
-import { mockUsers } from '../mocks/users';
+import { Spinner } from '../components/ui/Spinner';
+import { organizationService } from '../services/organizationService';
+import { messageErreur, useChargement } from '../hooks/useChargement';
+import { telechargerFactures } from '../utils/csv';
 import { formatMGA, PLAN_LABELS, PLAN_PRICES_EUR } from '../utils/currency';
-import type { InvoiceStatus, PlanId } from '../types/models';
+import type { InvoiceStatus, OrganizationStatus, PlanId } from '../types/models';
 
 const PLANS: { id: PlanId; description: string; features: string[] }[] = [
   {
@@ -73,7 +71,18 @@ function invoiceStatusVariant(status: InvoiceStatus) {
   }
 }
 
-function formatDate(value?: string) {
+const STATUTS: Record<OrganizationStatus, { label: string; variant: 'success' | 'info' | 'danger' }> = {
+  active: { label: 'Actif', variant: 'success' },
+  trial: { label: 'Essai', variant: 'info' },
+  suspended: { label: 'Suspendu', variant: 'danger' },
+};
+
+const charger = async () => {
+  const [organization, invoices] = await Promise.all([organizationService.get(), organizationService.invoices()]);
+  return { organization, invoices };
+};
+
+function formatDate(value?: string | null) {
   if (!value) return '—';
   return new Date(value).toLocaleDateString('fr-FR', {
     day: '2-digit',
@@ -83,27 +92,44 @@ function formatDate(value?: string) {
 }
 
 export function BillingPage() {
-  const { user } = useAuth();
-  const organization = getOrganizationById(user?.organizationId);
-  const currentPlan: PlanId = organization?.plan ?? user?.plan ?? 'pro';
-  const [selectedPlan, setSelectedPlan] = useState<PlanId>(currentPlan);
-  const [changed, setChanged] = useState(false);
+  const { data, setData, error, setError, isLoading } = useChargement(charger);
+  const [choix, setChoix] = useState<PlanId | null>(null);
+  const [isSending, setIsSending] = useState(false);
 
-  const invoices = useMemo(
-    () =>
-      platformInvoices
-        .filter((invoice) => invoice.organizationId === user?.organizationId)
-        .sort((a, b) => new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime()),
-    [user?.organizationId]
-  );
+  if (isLoading) {
+    return (
+      <Container className="flex justify-center py-16">
+        <Spinner size="lg" />
+      </Container>
+    );
+  }
+  if (!data) {
+    return (
+      <Container className="py-6">
+        <Alert variant="danger">{error ?? 'Abonnement introuvable.'}</Alert>
+      </Container>
+    );
+  }
 
-  const seatsUsed = organization?.seatsUsed ?? mockUsers.length;
-  const seats = organization?.seats ?? 25;
+  const { organization, invoices } = data;
+  const currentPlan = organization.plan;
+  const selectedPlan = choix ?? organization.requestedPlan ?? currentPlan;
+  const { seats, seatsUsed } = organization;
   const usagePercent = Math.round((seatsUsed / seats) * 100);
+  const statut = STATUTS[organization.status];
 
-  const handleChangePlan = () => {
-    setChanged(true);
-    setTimeout(() => setChanged(false), 4000);
+  const demander = async (plan: PlanId) => {
+    setIsSending(true);
+    setError(null);
+    try {
+      const maj = await organizationService.requestPlan(plan);
+      setData((avant) => (avant ? { ...avant, organization: maj } : avant));
+      setChoix(null);
+    } catch (err) {
+      setError(messageErreur(err));
+    } finally {
+      setIsSending(false);
+    }
   };
 
   return (
@@ -112,16 +138,28 @@ export function BillingPage() {
         title="Abonnement & facturation"
         description="Gérez le plan de votre organisation, vos sièges et vos factures."
         actions={
-          <Button variant="outline" leftIcon={<Download className="h-4 w-4" />}>
+          <Button
+            variant="outline"
+            leftIcon={<Download className="h-4 w-4" />}
+            disabled={invoices.length === 0}
+            onClick={() => telechargerFactures(invoices, 'factures.csv')}
+          >
             Télécharger les factures
           </Button>
         }
       />
 
-      {changed && (
-        <Alert variant="success" className="mt-6">
-          Votre demande de passage au plan {PLAN_LABELS[selectedPlan]} a été enregistrée.
-          Un email de confirmation vous sera envoyé.
+      {error && (
+        <Alert variant="danger" className="mt-6">
+          {error}
+        </Alert>
+      )}
+      {organization.requestedPlan && (
+        <Alert variant="info" className="mt-6">
+          Passage au plan {PLAN_LABELS[organization.requestedPlan]} demandé : il sera appliqué après validation.{' '}
+          <button className="font-medium underline" onClick={() => void demander(currentPlan)} disabled={isSending}>
+            Annuler la demande
+          </button>
         </Alert>
       )}
 
@@ -144,7 +182,7 @@ export function BillingPage() {
         />
         <StatCard
           label="Renouvellement"
-          value={formatDate(organization?.renewalDate)}
+          value={formatDate(organization.renewalDate)}
           icon={<CalendarClock className="h-6 w-6" />}
         />
       </div>
@@ -154,7 +192,7 @@ export function BillingPage() {
           <CardHeader>
             <CardTitle>Mon abonnement</CardTitle>
             <CardDescription>
-              {organization?.name ?? user?.organizationName ?? 'Mon organisation'} ·{' '}
+              {organization.name} ·{' '}
               {PLAN_LABELS[currentPlan]}
             </CardDescription>
           </CardHeader>
@@ -168,8 +206,8 @@ export function BillingPage() {
                   Facturation mensuelle · {formatMGA(PLAN_PRICES_EUR[currentPlan])} / mois
                 </p>
               </div>
-              <Badge variant="success" className="gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Actif
+              <Badge variant={statut.variant} className="gap-1">
+                <CheckCircle2 className="h-3.5 w-3.5" /> {statut.label}
               </Badge>
             </div>
 
@@ -191,20 +229,16 @@ export function BillingPage() {
               </p>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-lg border border-border p-3">
                 <p className="text-xs text-muted-foreground">Projets actifs</p>
                 <p className="mt-1 text-lg font-semibold text-foreground">
-                  {mockProjects.filter((project) => project.status === 'active').length}
+                  {organization.activeProjects}
                 </p>
               </div>
               <div className="rounded-lg border border-border p-3">
                 <p className="text-xs text-muted-foreground">Membres</p>
                 <p className="mt-1 text-lg font-semibold text-foreground">{seatsUsed}</p>
-              </div>
-              <div className="rounded-lg border border-border p-3">
-                <p className="text-xs text-muted-foreground">Stockage</p>
-                <p className="mt-1 text-lg font-semibold text-foreground">4,2 Go</p>
               </div>
             </div>
           </CardContent>
@@ -212,28 +246,12 @@ export function BillingPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Moyen de paiement</CardTitle>
-            <CardDescription>Carte utilisée pour le prélèvement.</CardDescription>
+            <CardTitle>Paiement</CardTitle>
+            <CardDescription>Règlement des factures.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="rounded-xl bg-gradient-to-br from-slate-900 to-slate-700 p-4 text-white shadow">
-              <div className="flex items-center justify-between">
-                <CreditCard className="h-6 w-6" />
-                <span className="text-xs font-semibold uppercase tracking-wider">Visa</span>
-              </div>
-              <p className="mt-6 font-mono text-lg tracking-widest">•••• •••• •••• 4242</p>
-              <div className="mt-4 flex items-center justify-between text-xs text-white/70">
-                <span>Rickael Brayan</span>
-                <span>12/28</span>
-              </div>
-            </div>
-            <Button variant="outline" className="w-full">
-              Mettre à jour la carte
-            </Button>
-            <div className="flex items-start gap-2 text-xs text-muted-foreground">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-              Paiement sécurisé et chiffré. Aucune donnée bancaire n'est stockée sur nos serveurs.
-            </div>
+          <CardContent className="text-sm text-muted-foreground">
+            Le paiement en ligne n'est pas disponible. Les factures émises chaque mois sont réglées auprès de
+            l'éditeur, qui met à jour leur statut ici.
           </CardContent>
         </Card>
       </div>
@@ -290,7 +308,7 @@ export function BillingPage() {
                     variant={isCurrent ? 'outline' : isSelected ? 'primary' : 'outline'}
                     className="w-full"
                     disabled={isCurrent}
-                    onClick={() => setSelectedPlan(plan.id)}
+                    onClick={() => setChoix(plan.id)}
                   >
                     {isCurrent ? 'Plan actuel' : isSelected ? 'Sélectionné' : 'Choisir ce plan'}
                   </Button>
@@ -300,9 +318,11 @@ export function BillingPage() {
           })}
         </div>
 
-        {selectedPlan !== currentPlan && (
+        {choix && choix !== currentPlan && choix !== organization.requestedPlan && (
           <div className="mt-4 flex justify-end">
-            <Button onClick={handleChangePlan}>Confirmer le changement de plan</Button>
+            <Button onClick={() => void demander(choix)} isLoading={isSending}>
+              Demander le plan {PLAN_LABELS[choix]}
+            </Button>
           </div>
         )}
       </div>
@@ -321,20 +341,19 @@ export function BillingPage() {
                   <TableHeader>Période</TableHeader>
                   <TableHeader>Montant</TableHeader>
                   <TableHeader>Statut</TableHeader>
-                  <TableHeader className="text-right">Téléchargement</TableHeader>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {invoices.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                    <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
                       Aucune facture disponible pour le moment.
                     </TableCell>
                   </TableRow>
                 ) : (
                   invoices.map((invoice) => (
                     <TableRow key={invoice.id}>
-                      <TableCell className="font-mono text-xs">{invoice.id}</TableCell>
+                      <TableCell className="font-mono text-xs">{invoice.number}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {formatDate(invoice.issuedAt)}
                       </TableCell>
@@ -345,15 +364,6 @@ export function BillingPage() {
                         <Badge variant={invoiceStatusVariant(invoice.status)}>
                           {invoiceStatusLabel(invoice.status)}
                         </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          leftIcon={<Download className="h-4 w-4" />}
-                        >
-                          PDF
-                        </Button>
                       </TableCell>
                     </TableRow>
                   ))

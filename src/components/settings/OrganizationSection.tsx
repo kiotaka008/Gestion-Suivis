@@ -1,4 +1,9 @@
 import { useState, type FormEvent } from 'react';
+import { Modal } from '../ui/Modal';
+import { Spinner } from '../ui/Spinner';
+import { organizationService } from '../../services/organizationService';
+import { messageErreur, useChargement } from '../../hooks/useChargement';
+import type { Organization } from '../../types/models';
 import { useNavigate } from 'react-router-dom';
 import {
   Building2,
@@ -17,16 +22,9 @@ import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { Alert } from '../ui/Alert';
 import { ProgressBar } from '../ui/ProgressBar';
-import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useAuth } from '../../hooks/useAuth';
 import { ROUTES } from '../../constants/routes';
-import { formatMGA, PLAN_PRICES_EUR } from '../../utils/currency';
-
-const PLAN_LABELS: Record<string, string> = {
-  starter: 'Starter',
-  pro: 'Pro',
-  enterprise: 'Enterprise',
-};
+import { formatMGA, PLAN_LABELS, PLAN_PRICES_EUR } from '../../utils/currency';
 
 const PLAN_VARIANTS: Record<string, 'muted' | 'info' | 'default'> = {
   starter: 'muted',
@@ -35,47 +33,83 @@ const PLAN_VARIANTS: Record<string, 'muted' | 'info' | 'default'> = {
 };
 
 const COUNTRIES = [
-  { value: 'FR', label: 'France' },
-  { value: 'BE', label: 'Belgique' },
-  { value: 'CH', label: 'Suisse' },
-  { value: 'CA', label: 'Canada' },
-  { value: 'MG', label: 'Madagascar' },
-  { value: 'MU', label: 'Maurice' },
+  { value: '', label: '—' },
+  ...['Madagascar', 'Maurice', 'France', 'Belgique', 'Suisse', 'Canada', 'Kenya'].map((p) => ({ value: p, label: p })),
 ];
 
 export function OrganizationSection() {
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  const organizationName = user?.organizationName ?? 'Mon organisation';
+  const { data, setData, error, isLoading } = useChargement(organizationService.get);
+  if (isLoading) return <Spinner />;
+  if (!data) return <Alert variant="danger">{error ?? 'Organisation introuvable.'}</Alert>;
+  return <FormulaireOrganisation organization={data} onChange={setData} />;
+}
 
-  const [name, setName] = useState(organizationName);
-  const [email, setEmail] = useState(user?.email ?? '');
-  const [country, setCountry] = useState('FR');
-  const [website, setWebsite] = useState('');
+function FormulaireOrganisation({
+  organization,
+  onChange,
+}: {
+  organization: Organization;
+  onChange: (organization: Organization) => void;
+}) {
+  const { refresh } = useAuth();
+  const navigate = useNavigate();
+
+  const [name, setName] = useState(organization.name);
+  const [email, setEmail] = useState(organization.contactEmail ?? '');
+  const [country, setCountry] = useState(organization.country ?? '');
+  const [website, setWebsite] = useState(organization.website ?? '');
   const [isSaving, setIsSaving] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const plan = user?.plan ?? 'pro';
-  const seatsTotal = plan === 'enterprise' ? 100 : plan === 'pro' ? 25 : 10;
-  const seatsUsed = plan === 'enterprise' ? 48 : plan === 'pro' ? 18 : 6;
+  const { plan, seats: seatsTotal, seatsUsed } = organization;
+  const pays = COUNTRIES.some((p) => p.value === country)
+    ? COUNTRIES
+    : [...COUNTRIES, { value: country, label: country }];
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsSaving(true);
     setSuccess(false);
-    await new Promise((r) => setTimeout(r, 600));
-    setIsSaving(false);
-    setSuccess(true);
-    setTimeout(() => setSuccess(false), 3000);
+    setError(null);
+    try {
+      onChange(
+        await organizationService.update({
+          name: name.trim(),
+          contactEmail: email.trim(),
+          country,
+          website: website.trim(),
+        })
+      );
+      setSuccess(true);
+    } catch (err) {
+      setError(messageErreur(err));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const fermerSuppression = () => {
+    setDeleteOpen(false);
+    setDeletePassword('');
+    setDeleteError(null);
   };
 
   const handleDelete = async () => {
     setIsDeleting(true);
-    await new Promise((r) => setTimeout(r, 900));
-    setIsDeleting(false);
-    setDeleteOpen(false);
+    setDeleteError(null);
+    try {
+      await organizationService.remove(deletePassword);
+      await refresh();
+      navigate(ROUTES.LOGIN, { replace: true });
+    } catch (err) {
+      setDeleteError(messageErreur(err));
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -87,6 +121,7 @@ export function OrganizationSection() {
         </p>
       </div>
 
+      {error && <Alert variant="danger">{error}</Alert>}
       {success && <Alert variant="success">Les informations de l'organisation ont été mises à jour.</Alert>}
 
       <Card>
@@ -123,7 +158,7 @@ export function OrganizationSection() {
                 name="country"
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
-                options={COUNTRIES}
+                options={pays}
               />
             </div>
             <Input
@@ -137,7 +172,7 @@ export function OrganizationSection() {
             />
             <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
               <MapPin className="h-3.5 w-3.5" />
-              Identifiant de l'organisation : {user?.organizationId ?? 'org_demo'}
+              Identifiant de l'organisation : {organization.slug}
             </div>
             <div className="flex justify-end">
               <Button type="submit" isLoading={isSaving}>
@@ -163,7 +198,7 @@ export function OrganizationSection() {
             <div className="flex items-center gap-3">
               <span className="text-sm text-muted-foreground">Plan actuel</span>
               <Badge variant={PLAN_VARIANTS[plan] ?? 'info'}>
-                {PLAN_LABELS[plan] ?? plan}
+                {PLAN_LABELS[plan]}
               </Badge>
             </div>
             <Button
@@ -195,7 +230,11 @@ export function OrganizationSection() {
           <div className="grid gap-3 text-sm sm:grid-cols-2">
             <div className="rounded-lg border border-border p-3">
               <p className="text-xs text-muted-foreground">Prochaine facturation</p>
-              <p className="mt-1 font-medium text-foreground">1er décembre 2026</p>
+              <p className="mt-1 font-medium text-foreground">
+                {organization.renewalDate
+                  ? new Date(organization.renewalDate).toLocaleDateString('fr-FR', { dateStyle: 'long' })
+                  : '—'}
+              </p>
             </div>
             <div className="rounded-lg border border-border p-3">
               <p className="text-xs text-muted-foreground">Montant mensuel</p>
@@ -218,18 +257,7 @@ export function OrganizationSection() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-medium text-foreground">Transférer la propriété</p>
-              <p className="text-xs text-muted-foreground">
-                Désignez un autre administrateur comme propriétaire de l'organisation.
-              </p>
-            </div>
-            <Button variant="outline" size="sm" disabled>
-              Transférer
-            </Button>
-          </div>
-          <div className="border-t border-border pt-4">
+          <div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-foreground">Supprimer l'organisation</p>
@@ -250,15 +278,36 @@ export function OrganizationSection() {
         </CardContent>
       </Card>
 
-      <ConfirmDialog
+      <Modal
         isOpen={deleteOpen}
-        onClose={() => setDeleteOpen(false)}
-        onConfirm={handleDelete}
+        onClose={fermerSuppression}
         title="Supprimer l'organisation ?"
-        description="Tous les projets, activités et membres de l'organisation seront définitivement supprimés. Cette action est irréversible."
-        confirmLabel="Supprimer définitivement"
-        isLoading={isDeleting}
-      />
+        description="Tous les projets, activités et membres seront définitivement supprimés. Cette action est irréversible."
+        footer={
+          <>
+            <Button variant="outline" onClick={fermerSuppression} disabled={isDeleting}>
+              Annuler
+            </Button>
+            <Button variant="danger" onClick={() => void handleDelete()} isLoading={isDeleting} disabled={!deletePassword}>
+              Supprimer définitivement
+            </Button>
+          </>
+        }
+      >
+        {deleteError && (
+          <Alert variant="danger" className="mb-4">
+            {deleteError}
+          </Alert>
+        )}
+        <Input
+          label="Votre mot de passe"
+          name="deletePassword"
+          isPassword
+          autoComplete="current-password"
+          value={deletePassword}
+          onChange={(e) => setDeletePassword(e.target.value)}
+        />
+      </Modal>
     </div>
   );
 }

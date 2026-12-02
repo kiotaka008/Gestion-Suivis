@@ -27,7 +27,8 @@ import java.util.List;
  *   <li>un rappel d'échéance est envoyé pour les activités dues aujourd'hui ou
  *       dans les {@value #JOURS_RAPPEL} jours.</li>
  * </ul>
- * Une même notification n'est envoyée qu'une fois par jour et par activité.
+ * Un rappel n'est envoyé qu'une fois par jour, un retard une fois par semaine ; les projets
+ * terminés ou archivés sont ignorés.
  */
 @Slf4j
 @Service
@@ -35,6 +36,7 @@ import java.util.List;
 public class EcheancesService {
 
     static final int JOURS_RAPPEL = 2;
+    static final int JOURS_RELANCE_RETARD = 7;
 
     private final OrganisationRepository organisations;
     private final ActiviteRepository activites;
@@ -57,10 +59,12 @@ public class EcheancesService {
     private void traiterOrganisation() {
         LocalDate aujourdHui = LocalDate.now(horloge);
         Instant debutJournee = aujourdHui.atStartOfDay(horloge.getZone()).toInstant();
+        // Un retard est rappelé une fois par semaine, pas chaque jour.
+        Instant semaine = aujourdHui.minusDays(JOURS_RELANCE_RETARD - 1).atStartOfDay(horloge.getZone()).toInstant();
 
         List<Activite> enRetard = activites.findByStatutNotAndDateEcheanceBefore(StatutActivite.TERMINE, aujourdHui);
         for (Activite activite : enRetard) {
-            notifierUneFois(activite, debutJournee, "Activité en retard",
+            notifierUneFois(activite, semaine, "Activité en retard",
                     "L'échéance de l'activité « " + activite.getTitre() + " » (" + activite.getDateEcheance()
                             + ") est dépassée.");
         }
@@ -76,7 +80,7 @@ public class EcheancesService {
     }
 
     private void notifierUneFois(Activite activite, Instant debutJournee, String titre, String message) {
-        if (activite.getResponsable() == null || notificationsRepository
+        if (activite.getProjet().getStatut().estClos() || activite.getResponsable() == null || notificationsRepository
                 .existsByDestinataireIdAndTypeAndMessageAndDateCreationAfter(activite.getResponsable().getId(),
                         TypeNotification.ECHEANCE, message, debutJournee)) {
             return;

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   CreditCard,
   TrendingUp,
@@ -24,10 +24,13 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/Table';
-import { platformInvoices, platformStats, planDistribution } from '../mocks/platform';
-import { mockOrganizations } from '../mocks/organizations';
+import { Alert } from '../components/ui/Alert';
+import { Spinner } from '../components/ui/Spinner';
+import { platformService } from '../services/platformService';
+import { messageErreur, useChargement } from '../hooks/useChargement';
+import { telechargerFactures } from '../utils/csv';
 import { formatMGA, PLAN_LABELS, PLAN_PRICES_EUR } from '../utils/currency';
-import type { InvoiceStatus, PlanId } from '../types/models';
+import type { Invoice, InvoiceStatus, PlanId } from '../types/models';
 
 const PLANS: {
   id: PlanId;
@@ -86,6 +89,11 @@ function invoiceStatusIcon(status: InvoiceStatus) {
   }
 }
 
+const charger = async () => {
+  const [stats, invoices] = await Promise.all([platformService.stats(), platformService.invoices()]);
+  return { stats, invoices };
+};
+
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString('fr-FR', {
     day: '2-digit',
@@ -97,27 +105,35 @@ function formatDate(value: string) {
 export function SubscriptionsPage() {
   const [status, setStatus] = useState('all');
 
-  const invoices = useMemo(
-    () =>
-      platformInvoices.filter((invoice) => status === 'all' || invoice.status === status),
-    [status]
-  );
+  const { data, setData, error, setError, isLoading } = useChargement(charger);
 
-  const totalCollected = platformInvoices
-    .filter((invoice) => invoice.status === 'paid')
-    .reduce((sum, invoice) => sum + invoice.amount, 0);
+  if (isLoading) {
+    return (
+      <Container className="flex justify-center py-16">
+        <Spinner size="lg" />
+      </Container>
+    );
+  }
+  if (!data) {
+    return (
+      <Container className="py-6">
+        <Alert variant="danger">{error ?? 'Chargement impossible.'}</Alert>
+      </Container>
+    );
+  }
 
-  const totalPending = platformInvoices
-    .filter((invoice) => invoice.status !== 'paid')
-    .reduce((sum, invoice) => sum + invoice.amount, 0);
+  const { stats } = data;
+  const invoices = data.invoices.filter((invoice) => status === 'all' || invoice.status === status);
 
-  const orgsByPlan = PLANS.reduce<Record<PlanId, number>>(
-    (acc, plan) => ({
-      ...acc,
-      [plan.id]: mockOrganizations.filter((organization) => organization.plan === plan.id).length,
-    }),
-    { starter: 0, pro: 0, enterprise: 0 }
-  );
+  const changerStatut = async (invoice: Invoice, nouveau: InvoiceStatus) => {
+    setError(null);
+    try {
+      await platformService.updateInvoice(invoice.id, nouveau);
+      setData(await charger());
+    } catch (err) {
+      setError(messageErreur(err));
+    }
+  };
 
   return (
     <Container className="py-6">
@@ -125,34 +141,43 @@ export function SubscriptionsPage() {
         title="Abonnements & facturation"
         description="Suivez les plans, les revenus et les factures de toutes les organisations."
         actions={
-          <Button variant="outline" leftIcon={<Download className="h-4 w-4" />}>
+          <Button
+            variant="outline"
+            leftIcon={<Download className="h-4 w-4" />}
+            onClick={() => telechargerFactures(data.invoices, 'revenus.csv')}
+          >
             Exporter les revenus
           </Button>
         }
       />
 
+      {error && (
+        <Alert variant="danger" className="mt-6">
+          {error}
+        </Alert>
+      )}
+
       <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="MRR"
-          value={formatMGA(platformStats.mrr)}
+          value={formatMGA(stats.mrr)}
           icon={<TrendingUp className="h-6 w-6" />}
           variant="success"
-          trend={{ value: platformStats.mrrTrend, isPositive: true }}
         />
         <StatCard
           label="ARR projeté"
-          value={formatMGA(platformStats.mrr * 12)}
+          value={formatMGA(stats.mrr * 12)}
           icon={<CreditCard className="h-6 w-6" />}
         />
         <StatCard
           label="Encaissé ce mois"
-          value={formatMGA(totalCollected)}
+          value={formatMGA(stats.collectedThisMonth)}
           icon={<CheckCircle2 className="h-6 w-6" />}
           variant="success"
         />
         <StatCard
           label="En attente"
-          value={formatMGA(totalPending)}
+          value={formatMGA(stats.pendingAmount)}
           icon={<Clock className="h-6 w-6" />}
           variant="warning"
         />
@@ -172,7 +197,7 @@ export function SubscriptionsPage() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle>{PLAN_LABELS[plan.id]}</CardTitle>
-                <Badge variant="muted">{orgsByPlan[plan.id]} org.</Badge>
+                <Badge variant="muted">{stats.planDistribution.find((p) => p.id === plan.id)?.organizations ?? 0} org.</Badge>
               </div>
               <CardDescription>{plan.description}</CardDescription>
               <p className="mt-2 text-3xl font-bold text-foreground">
@@ -201,10 +226,10 @@ export function SubscriptionsPage() {
             <CardDescription>Contribution au MRR</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
-            {planDistribution.map((plan) => (
+            {stats.planDistribution.map((plan) => (
               <div key={plan.id}>
                 <div className="flex items-center justify-between text-sm">
-                  <span className="font-medium text-foreground">{plan.label}</span>
+                  <span className="font-medium text-foreground">{PLAN_LABELS[plan.id]}</span>
                   <span className="text-muted-foreground">{formatMGA(plan.mrr)}</span>
                 </div>
                 <ProgressBar
@@ -255,19 +280,20 @@ export function SubscriptionsPage() {
                     <TableHeader>Montant</TableHeader>
                     <TableHeader>Statut</TableHeader>
                     <TableHeader>Échéance</TableHeader>
+                    <TableHeader>Action</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {invoices.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
+                      <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
                         Aucune facture pour ce filtre.
                       </TableCell>
                     </TableRow>
                   ) : (
                     invoices.map((invoice) => (
                       <TableRow key={invoice.id}>
-                        <TableCell className="font-mono text-xs">{invoice.id}</TableCell>
+                        <TableCell className="font-mono text-xs">{invoice.number}</TableCell>
                         <TableCell className="text-sm">{invoice.organizationName}</TableCell>
                         <TableCell>
                           <Badge variant="muted">{PLAN_LABELS[invoice.plan]}</Badge>
@@ -284,6 +310,15 @@ export function SubscriptionsPage() {
                         <TableCell className="text-sm text-muted-foreground">
                           {formatDate(invoice.dueAt)}
                         </TableCell>
+                        <TableCell>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => void changerStatut(invoice, invoice.status === 'paid' ? 'pending' : 'paid')}
+                          >
+                            {invoice.status === 'paid' ? 'Annuler le règlement' : 'Marquer payée'}
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     ))
                   )}
@@ -299,10 +334,10 @@ export function SubscriptionsPage() {
           <Receipt className="h-5 w-5" />
         </div>
         <div>
-          <p className="text-sm font-semibold text-foreground">Recouvrement automatisé</p>
+          <p className="text-sm font-semibold text-foreground">Facturation mensuelle</p>
           <p className="text-xs text-muted-foreground">
-            Les factures sont générées le 1er de chaque mois et les relances sont envoyées
-            automatiquement après 7 jours d'impayé.
+            Les factures des organisations actives sont générées le 1er de chaque mois, avec une échéance à
+            14 jours. Leur règlement est enregistré manuellement.
           </p>
         </div>
       </div>

@@ -21,21 +21,21 @@ beforeEach(() => {
 });
 
 describe('Sidebar : liens selon le rôle', () => {
-  it('membre : pas de lien Utilisateurs', () => {
+  it('membre : pas de lien Équipe', () => {
     connecter('member');
     rendre(<Sidebar isOpen onClose={vi.fn()} />);
-    expect(screen.getByRole('link', { name: /Projets/ })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Utilisateurs/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /projets/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Équipe/ })).not.toBeInTheDocument();
   });
 
-  it('responsable et administrateur : lien Utilisateurs visible', () => {
+  it('responsable et administrateur : lien Équipe visible', () => {
     connecter('manager');
     const { unmount } = rendre(<Sidebar isOpen onClose={vi.fn()} />);
-    expect(screen.getByRole('link', { name: /Utilisateurs/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Équipe/ })).toBeInTheDocument();
     unmount();
     connecter('admin');
     rendre(<Sidebar isOpen onClose={vi.fn()} />);
-    expect(screen.getByRole('link', { name: /Utilisateurs/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Équipe/ })).toBeInTheDocument();
   });
 });
 

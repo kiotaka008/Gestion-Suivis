@@ -40,8 +40,7 @@ jobs:
       - name: Run tests with coverage
         env:
           INTERNAL_API_KEY: test-internal-key-1234567890
-          GEMINI_API_KEY: test-gemini-key-1234567890
-          GEMINI_MODEL: gemini-3.8-flash
+          GROQ_API_KEY: test-groq-key-1234567890
           ENVIRONMENT: development
           DEBUG: "true"
           LOG_LEVEL: WARNING

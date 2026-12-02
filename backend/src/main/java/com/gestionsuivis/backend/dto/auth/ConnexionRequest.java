@@ -22,10 +22,21 @@ public record ConnexionRequest(
         String password,
 
         @Size(max = 100, message = "L'identifiant d'organisation ne doit pas dépasser 100 caractères.")
-        String organization) {
+        String organization,
+
+        /** « Se souvenir de moi » : session de 14 jours. */
+        Boolean remember) {
 
     public ConnexionRequest(String email, String password) {
-        this(email, password, null);
+        this(email, password, null, null);
+    }
+
+    public ConnexionRequest(String email, String password, String organization) {
+        this(email, password, organization, null);
+    }
+
+    public boolean longue() {
+        return Boolean.TRUE.equals(remember);
     }
 
     @Override

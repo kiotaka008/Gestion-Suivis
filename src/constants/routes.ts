@@ -19,8 +19,9 @@ import type { Role } from '../types/models';
 export const ROUTES = {
   // Authentification
   LOGIN: '/login',
-  FORGOT_PASSWORD: '/forgot-password',
   REGISTER: '/register',
+  FORGOT_PASSWORD: '/forgot-password',
+  RESET_PASSWORD: '/reset-password',
 
   // Espace client
   DASHBOARD: '/',
@@ -84,6 +85,7 @@ export const NAV_ITEMS_BY_ROLE: Record<Role, RoleNavigation> = {
       { label: 'Tableau de bord', path: ROUTES.DASHBOARD, icon: Home },
       { label: 'Projets', path: ROUTES.PROJECTS, icon: FolderKanban },
       { label: 'Activités', path: ROUTES.ACTIVITIES, icon: ClipboardList },
+      { label: 'Équipe', path: ROUTES.USERS, icon: Users },
       { label: 'Rapports', path: ROUTES.REPORTS, icon: BarChart3 },
       { label: 'Assistant IA', path: ROUTES.AI_ASSISTANT, icon: Bot },
     ],
@@ -105,7 +107,3 @@ export const NAV_ITEMS_BY_ROLE: Record<Role, RoleNavigation> = {
     ],
   },
 };
-
-// Compatibilité avec les anciens imports
-export const NAV_ITEMS = NAV_ITEMS_BY_ROLE.admin.primary;
-export const SECONDARY_NAV_ITEMS = NAV_ITEMS_BY_ROLE.admin.secondary;

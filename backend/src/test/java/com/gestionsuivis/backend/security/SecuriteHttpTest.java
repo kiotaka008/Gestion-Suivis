@@ -42,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * données (le dépôt des utilisateurs et le service d'authentification sont simulés).
  */
 @WebMvcTest(controllers = AuthController.class)
-@Import({SecurityConfig.class, JwtService.class, VerificateurGoogle.class, LimiteurConnexion.class,
+@Import({SecurityConfig.class, JwtService.class, LimiteurConnexion.class,
         SecuriteHttpTest.Configuration.class})
 class SecuriteHttpTest {
 

@@ -2,19 +2,24 @@ import { useState, useEffect } from 'react';
 import { Container } from '../components/ui/Container';
 import { PageHeader } from '../components/ui/PageHeader';
 import { SettingsNav, type SettingsSection } from '../components/settings/SettingsNav';
-import { OrganizationSection } from '../components/settings/OrganizationSection';
 import { ProfileSection } from '../components/settings/ProfileSection';
 import { NotificationsSection } from '../components/settings/NotificationsSection';
 import { SecuritySection } from '../components/settings/SecuritySection';
 import { PreferencesSection } from '../components/settings/PreferencesSection';
 import { IntegrationsSection } from '../components/settings/IntegrationsSection';
-import { Skeleton } from '../components/ui/Skeleton';
+import { OrganizationSection } from '../components/settings/OrganizationSection';
 import { useAuth } from '../hooks/useAuth';
+import { Skeleton } from '../components/ui/Skeleton';
 
 export function SettingsPage() {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
-  const [active, setActive] = useState<SettingsSection>(isAdmin ? 'organization' : 'profile');
+  const sections: SettingsSection[] =
+    user?.role === 'admin'
+      ? ['organization', 'profile', 'notifications', 'security', 'preferences', 'integrations']
+      : user?.role === 'super_admin'
+      ? ['profile', 'security', 'preferences']
+      : ['profile', 'notifications', 'security', 'preferences', 'integrations'];
+  const [active, setActive] = useState<SettingsSection>('profile');
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -28,7 +33,7 @@ export function SettingsPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[220px_1fr]">
         <aside>
-          <SettingsNav active={active} onChange={setActive} isAdmin={isAdmin} />
+          <SettingsNav active={active} onChange={setActive} sections={sections} />
         </aside>
 
         <div className="min-w-0">
@@ -50,7 +55,7 @@ export function SettingsPage() {
             </div>
           ) : (
             <>
-              {active === 'organization' && isAdmin && <OrganizationSection />}
+              {active === 'organization' && sections.includes('organization') && <OrganizationSection />}
               {active === 'profile' && <ProfileSection />}
               {active === 'notifications' && <NotificationsSection />}
               {active === 'security' && <SecuritySection />}

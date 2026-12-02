@@ -1,18 +1,16 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Line } from 'react-chartjs-2';
-import type { TooltipItem } from 'chart.js';
 import {
   Building2,
   Users,
   TrendingUp,
-  ShieldCheck,
+  Clock,
   AlertTriangle,
   Info,
   XCircle,
   ArrowUpRight,
   Activity,
-  Server,
 } from 'lucide-react';
 import { Container } from '../components/ui/Container';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -31,14 +29,10 @@ import {
 import { useTheme } from '../hooks/useTheme';
 import { getChartColors } from '../utils/chartSetup';
 import { ROUTES } from '../constants/routes';
-import {
-  platformAlerts,
-  platformActivity,
-  platformRevenue,
-  platformStats,
-  planDistribution,
-} from '../mocks/platform';
-import { mockOrganizations } from '../mocks/organizations';
+import { Alert } from '../components/ui/Alert';
+import { Spinner } from '../components/ui/Spinner';
+import { platformService } from '../services/platformService';
+import { useChargement } from '../hooks/useChargement';
 import { formatMGA, formatMGAShort, PLAN_LABELS } from '../utils/currency';
 import type { OrganizationStatus } from '../types/models';
 
@@ -75,12 +69,29 @@ export function PlatformDashboardPage() {
     (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   const colors = useMemo(() => getChartColors(isDark), [isDark]);
 
+  const { data: stats, error, isLoading } = useChargement(platformService.stats);
+
+  if (isLoading) {
+    return (
+      <Container className="flex justify-center py-16">
+        <Spinner size="lg" />
+      </Container>
+    );
+  }
+  if (!stats) {
+    return (
+      <Container className="py-6">
+        <Alert variant="danger">{error ?? 'Chargement impossible.'}</Alert>
+      </Container>
+    );
+  }
+
   const revenueData = {
-    labels: platformRevenue.labels,
+    labels: stats.revenue.labels,
     datasets: [
       {
-        label: 'MRR',
-        data: platformRevenue.data,
+        label: 'Facturé',
+        data: stats.revenue.data,
         borderColor: colors.primary,
         backgroundColor: `${colors.primary}20`,
         tension: 0.4,
@@ -108,7 +119,7 @@ export function PlatformDashboardPage() {
         padding: 12,
         cornerRadius: 8,
         callbacks: {
-          label: (context: TooltipItem<'line'>) => formatMGA(context.parsed.y ?? 0),
+          label: (context: { parsed: { y: number | null } }) => formatMGA(context.parsed.y ?? 0),
         },
       },
     },
@@ -129,57 +140,43 @@ export function PlatformDashboardPage() {
     },
   };
 
-  const recentOrganizations = [...mockOrganizations]
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 5);
-
   return (
     <Container className="py-6">
       <PageHeader
         title="Vue d'ensemble de la plateforme"
         description="Pilotez la croissance, les abonnements et la santé d'ALTIORA-PREST."
-        actions={
-          <Badge variant="success" className="gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-success" />
-            Tous les services opérationnels
-          </Badge>
-        }
       />
 
       <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Organisations"
-          value={platformStats.organizations}
+          value={stats.organizations}
           icon={<Building2 className="h-6 w-6" />}
-          trend={{ value: 6.2, isPositive: true }}
         />
         <StatCard
           label="Revenu récurrent (MRR)"
-          value={formatCurrency(platformStats.mrr)}
+          value={formatCurrency(stats.mrr)}
           icon={<TrendingUp className="h-6 w-6" />}
           variant="success"
-          trend={{ value: platformStats.mrrTrend, isPositive: true }}
         />
         <StatCard
           label="Utilisateurs actifs"
-          value={platformStats.activeUsers.toLocaleString('fr-FR')}
+          value={stats.activeUsers.toLocaleString('fr-FR')}
           icon={<Users className="h-6 w-6" />}
-          trend={{ value: platformStats.usersTrend, isPositive: true }}
         />
         <StatCard
-          label="Taux de rétention"
-          value={`${platformStats.retention}%`}
-          icon={<ShieldCheck className="h-6 w-6" />}
-          variant="success"
-          trend={{ value: platformStats.retentionTrend, isPositive: true }}
+          label="À encaisser"
+          value={formatCurrency(stats.pendingAmount)}
+          icon={<Clock className="h-6 w-6" />}
+          variant="warning"
         />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Croissance du revenu récurrent</CardTitle>
-            <CardDescription>MRR des 12 derniers mois</CardDescription>
+            <CardTitle>Montant facturé</CardTitle>
+            <CardDescription>12 derniers mois</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-72">
@@ -194,10 +191,10 @@ export function PlatformDashboardPage() {
             <CardDescription>Par nombre d'organisations</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
-            {planDistribution.map((plan) => (
+            {stats.planDistribution.map((plan) => (
               <div key={plan.id}>
                 <div className="flex items-center justify-between text-sm">
-                  <span className="font-medium text-foreground">{plan.label}</span>
+                  <span className="font-medium text-foreground">{PLAN_LABELS[plan.id]}</span>
                   <span className="text-muted-foreground">
                     {plan.organizations} org. · {formatCurrency(plan.mrr)}
                   </span>
@@ -222,12 +219,12 @@ export function PlatformDashboardPage() {
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">Essais en cours</span>
                 <span className="font-semibold text-foreground">
-                  {platformStats.trialOrganizations}
+                  {stats.trialOrganizations}
                 </span>
               </div>
               <div className="mt-1 flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">Taux d'attrition</span>
-                <span className="font-semibold text-danger">{platformStats.churn}%</span>
+                <span className="text-muted-foreground">Organisations suspendues</span>
+                <span className="font-semibold text-danger">{stats.suspendedOrganizations}</span>
               </div>
             </div>
           </CardContent>
@@ -260,7 +257,7 @@ export function PlatformDashboardPage() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {recentOrganizations.map((organization) => (
+                  {stats.recentOrganizations.map((organization) => (
                     <TableRow key={organization.id}>
                       <TableCell>
                         <div className="flex items-center gap-3">
@@ -302,7 +299,10 @@ export function PlatformDashboardPage() {
             <CardDescription>Points à traiter aujourd'hui.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {platformAlerts.map((alert) => {
+            {stats.alerts.length === 0 && (
+              <p className="text-sm text-muted-foreground">Aucune alerte.</p>
+            )}
+            {stats.alerts.map((alert) => {
               const Icon =
                 alert.type === 'danger'
                   ? XCircle
@@ -334,14 +334,14 @@ export function PlatformDashboardPage() {
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6">
         <Card>
           <CardHeader>
             <CardTitle>Activité récente</CardTitle>
             <CardDescription>Les derniers événements de la plateforme.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {platformActivity.map((activity) => (
+            {stats.activity.map((activity) => (
               <div key={activity.id} className="flex gap-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Activity className="h-4 w-4" />
@@ -350,50 +350,12 @@ export function PlatformDashboardPage() {
                   <p className="text-sm font-medium text-foreground">{activity.title}</p>
                   <p className="text-xs text-muted-foreground">{activity.description}</p>
                 </div>
-                <span className="shrink-0 text-xs text-muted-foreground">{activity.time}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{activity.at ? new Date(activity.at).toLocaleDateString('fr-FR') : ''}</span>
               </div>
             ))}
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Santé de la plateforme</CardTitle>
-            <CardDescription>Infrastructure et satisfaction client.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="flex items-center gap-2 text-muted-foreground">
-                  <Server className="h-4 w-4" /> Disponibilité
-                </span>
-                <span className="font-semibold text-foreground">99,98%</span>
-              </div>
-              <ProgressBar value={99.98} variant="success" className="mt-2" />
-            </div>
-            <div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Temps de réponse moyen</span>
-                <span className="font-semibold text-foreground">182 ms</span>
-              </div>
-              <ProgressBar value={82} className="mt-2" />
-            </div>
-            <div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Satisfaction client</span>
-                <span className="font-semibold text-foreground">4,8 / 5</span>
-              </div>
-              <ProgressBar value={96} variant="success" className="mt-2" />
-            </div>
-            <div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Tickets support ouverts</span>
-                <span className="font-semibold text-foreground">4</span>
-              </div>
-              <ProgressBar value={20} variant="warning" className="mt-2" />
-            </div>
-          </CardContent>
-        </Card>
       </div>
     </Container>
   );

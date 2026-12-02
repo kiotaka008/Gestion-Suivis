@@ -116,8 +116,11 @@ public class ProjetService {
         UtilisateurConnecte u = utilisateurCourant.obtenir();
         Projet projet = charger(id);
         controle.verifierGererProjet(u, projet);
-        verifierDates(requete.startDate() != null ? requete.startDate() : projet.getDateDebut(),
-                requete.dueDate() != null ? requete.dueDate() : projet.getDateEcheance());
+        LocalDate debut = requete.efface("startDate") ? null
+                : requete.startDate() != null ? requete.startDate() : projet.getDateDebut();
+        LocalDate echeance = requete.efface("dueDate") ? null
+                : requete.dueDate() != null ? requete.dueDate() : projet.getDateEcheance();
+        verifierDates(debut, echeance);
 
         // Champs réellement modifiés (noms seulement), pour l'historique.
         List<String> champs = new ArrayList<>();
@@ -127,8 +130,15 @@ public class ProjetService {
         }
         AuditService.siModifie(champs, "status", projet.getStatut(), requete.status());
         AuditService.siModifie(champs, "priority", projet.getPriorite(), requete.priority());
-        AuditService.siModifie(champs, "startDate", projet.getDateDebut(), requete.startDate());
-        AuditService.siModifie(champs, "dueDate", projet.getDateEcheance(), requete.dueDate());
+        if (!Objects.equals(projet.getDateDebut(), debut)) {
+            champs.add("startDate");
+        }
+        if (!Objects.equals(projet.getDateEcheance(), echeance)) {
+            champs.add("dueDate");
+        }
+        if (requete.efface("description") && projet.getDescription() != null) {
+            champs.add("description");
+        }
         AuditService.siModifie(champs, "ownerId", projet.getChefDeProjet().getId(), requete.ownerId());
         Set<UUID> membresAvant = new LinkedHashSet<>(
                 projet.utilisateursMembres().stream().map(Utilisateur::getId).toList());
@@ -145,11 +155,10 @@ public class ProjetService {
         if (requete.priority() != null) {
             projet.setPriorite(requete.priority());
         }
-        if (requete.startDate() != null) {
-            projet.setDateDebut(requete.startDate());
-        }
-        if (requete.dueDate() != null) {
-            projet.setDateEcheance(requete.dueDate());
+        projet.setDateDebut(debut);
+        projet.setDateEcheance(echeance);
+        if (requete.efface("description")) {
+            projet.setDescription(null);
         }
         if (requete.ownerId() != null && !requete.ownerId().equals(projet.getChefDeProjet().getId())) {
             if (!u.estAdmin()) {
@@ -164,6 +173,7 @@ public class ProjetService {
             Set<UUID> conserves = new LinkedHashSet<>(membres.stream().map(Utilisateur::getId).toList());
             conserves.add(chefId);
             projet.getMembres().removeIf(m -> !conserves.contains(m.getUtilisateur().getId()));
+            anciens.stream().filter(a -> !conserves.contains(a)).forEach(a -> desaffecter(id, a));
             membres.forEach(m -> projet.ajouterMembre(m, RoleMembreProjet.MEMBRE));
             notifierMembres(projet, membres.stream().filter(m -> !anciens.contains(m.getId())).toList(), u.id());
         }
@@ -222,12 +232,21 @@ public class ProjetService {
         if (!projet.retirerMembre(utilisateurId)) {
             throw new RessourceIntrouvableException("Cet utilisateur n'est pas membre du projet.");
         }
+        desaffecter(id, utilisateurId);
         audit.journaliser(u.id(), "member_removed", AuditService.PROJET, id,
                 AuditService.details(AuditService.CLE_MEMBRE, utilisateurId));
         return versDto(projet);
     }
 
     // ---------------------------------------------------------------- utilitaires
+
+    /** Un membre retiré perd ses activités non terminées (elles redeviennent à affecter). */
+    private void desaffecter(UUID projetId, UUID utilisateurId) {
+        activites.findByProjetId(projetId).stream()
+                .filter(a -> !a.estTerminee() && a.getResponsable() != null
+                        && a.getResponsable().getId().equals(utilisateurId))
+                .forEach(a -> a.setResponsable(null));
+    }
 
     Projet charger(UUID id) {
         return projets.findById(id).orElseThrow(() -> new RessourceIntrouvableException("Projet", id));

@@ -1,30 +1,32 @@
 package com.gestionsuivis.backend.controller;
 
 import com.gestionsuivis.backend.dto.auth.ChangerMotDePasseRequest;
-import com.gestionsuivis.backend.dto.auth.ConnexionGoogleRequest;
 import com.gestionsuivis.backend.dto.auth.ConnexionRequest;
 import com.gestionsuivis.backend.dto.auth.ConnexionResponse;
 import com.gestionsuivis.backend.dto.auth.InscriptionRequest;
 import com.gestionsuivis.backend.dto.utilisateur.UtilisateurResponse;
 import com.gestionsuivis.backend.exception.IdentifiantsInvalidesException;
 import com.gestionsuivis.backend.security.CookieAuthentification;
+import com.gestionsuivis.backend.security.JwtService;
 import com.gestionsuivis.backend.security.LimiteurConnexion;
+import com.gestionsuivis.backend.security.RevocationService;
 import com.gestionsuivis.backend.security.SecuriteProperties;
-import com.gestionsuivis.backend.security.VerificateurGoogle;
 import com.gestionsuivis.backend.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
+import java.time.Duration;
 
 /**
  * Authentification, alignée sur {@code src/services/authService.ts} du frontend.
@@ -38,8 +40,8 @@ public class AuthController {
 
     private final AuthService authService;
     private final SecuriteProperties securite;
-    private final VerificateurGoogle google;
     private final LimiteurConnexion limiteur;
+    private final ObjectProvider<RevocationService> revocation;
 
     /**
      * Connexion : 200 {@code { user }} + cookie, 401 si les identifiants sont incorrects,
@@ -60,43 +62,22 @@ public class AuthController {
             throw e;
         }
         limiteur.enregistrerSucces(requete.email(), ip);
-        return avecCookie(resultat);
+        return avecCookie(resultat, requete.longue() ? JwtService.DUREE_LONGUE : securite.dureeJeton());
     }
 
-    private ResponseEntity<ConnexionResponse> avecCookie(AuthService.ResultatConnexion resultat) {
+    private ResponseEntity<ConnexionResponse> avecCookie(AuthService.ResultatConnexion resultat, Duration duree) {
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, CookieAuthentification
-                        .creer(resultat.jeton(), securite.dureeJeton(), securite.cookieSecurise()).toString())
+                        .creer(resultat.jeton(), duree, securite.cookieSecurise()).toString())
                 .body(new ConnexionResponse(resultat.utilisateur()));
     }
 
-    /**
-     * Connexion avec Google : {@code { credential, organization? }} où {@code credential} est le
-     * jeton d'identité de Google Identity Services. Même réponse que {@code /login}.
-     */
-    @PostMapping("/google")
-    public ResponseEntity<ConnexionResponse> connecterAvecGoogle(@Valid @RequestBody ConnexionGoogleRequest requete,
-                                                                 HttpServletRequest http) {
-        // L'email n'est connu qu'après vérification du jeton : seule la limite par adresse IP s'applique.
-        String ip = http.getRemoteAddr();
-        limiteur.verifier(null, ip);
-        try {
-            return avecCookie(authService.connecterAvecGoogle(requete));
-        } catch (IdentifiantsInvalidesException e) {
-            limiteur.enregistrerEchec(null, ip);
-            throw e;
-        }
-    }
-
-    /** Configuration publique de la connexion Google : {@code { enabled, clientId }}. */
-    @GetMapping("/google/config")
-    public Map<String, Object> configurationGoogle() {
-        return Map.of("enabled", google.estActive(), "clientId", google.clientId().orElse(""));
-    }
-
-    /** Déconnexion : efface le cookie (204), même si la session a déjà expiré. */
+    /** Déconnexion : annule le jeton et efface le cookie (204), même si la session a déjà expiré. */
     @PostMapping("/logout")
-    public ResponseEntity<Void> deconnecter() {
+    public ResponseEntity<Void> deconnecter(@CookieValue(name = CookieAuthentification.NOM, required = false) String jeton) {
+        if (jeton != null && !jeton.isBlank()) {
+            revocation.ifAvailable(service -> service.revoquer(jeton));
+        }
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, CookieAuthentification.supprimer(securite.cookieSecurise()).toString())
                 .build();
@@ -116,8 +97,12 @@ public class AuthController {
 
     @PostMapping("/change-password")
     public ResponseEntity<Void> changerMotDePasse(@Valid @RequestBody ChangerMotDePasseRequest requete) {
-        authService.changerMotDePasse(requete);
-        return ResponseEntity.noContent().build();
+        // Les autres sessions sont fermées ; celle-ci reçoit un nouveau jeton.
+        String jeton = authService.changerMotDePasse(requete);
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, CookieAuthentification
+                        .creer(jeton, securite.dureeJeton(), securite.cookieSecurise()).toString())
+                .build();
     }
 
     /** Inscription libre (EMPLOYE), uniquement si {@code AUTH_REGISTRATION_ENABLED=true}, sinon 403. */

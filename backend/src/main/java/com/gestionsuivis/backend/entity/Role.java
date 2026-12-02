@@ -4,11 +4,13 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
- * Rôles applicatifs : type PostgreSQL {@code user_role} ({@code admin | manager | member}),
+ * Rôles applicatifs : type PostgreSQL {@code user_role} ({@code super_admin | admin | manager | member}),
  * valeurs identiques au frontend React ({@code src/types/models.ts}).
  */
 public enum Role {
 
+    /** Équipe éditeur : console plateforme uniquement, aucune donnée des clients. */
+    SUPER_ADMIN("super_admin"),
     ADMIN("admin"),
     MANAGER("manager"),
     EMPLOYE("member");

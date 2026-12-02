@@ -100,7 +100,7 @@ Le backend Spring Boot de l'équipe utilise les variables d'environnement suivan
 $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.13.9-hotspot"
 $env:AI_SERVICE_URL = "http://localhost:8000"
 $env:AI_INTERNAL_API_KEY = "dev-local-key-change-me-1234567890"
-$env:DB_URL = "jdbc:postgresql://localhost:5432/gestion_suivis"
+$env:DB_URL = "jdbc:postgresql://localhost:5432/projectmanager"
 $env:DB_USERNAME = "postgres"
 $env:DB_PASSWORD = "votre_mot_de_passe"
 cd backend

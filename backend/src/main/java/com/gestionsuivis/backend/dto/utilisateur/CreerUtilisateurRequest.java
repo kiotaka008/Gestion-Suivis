@@ -1,6 +1,7 @@
 package com.gestionsuivis.backend.dto.utilisateur;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.gestionsuivis.backend.dto.OctetsBcrypt;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.gestionsuivis.backend.entity.Role;
 import jakarta.validation.constraints.Email;
@@ -28,6 +29,7 @@ public record CreerUtilisateurRequest(
         Role role,
 
         @NotBlank(message = "Le mot de passe initial est obligatoire.")
+        @OctetsBcrypt
         @Size(min = 8, max = 100, message = "Le mot de passe doit contenir entre 8 et 100 caractères.")
         String password,
 

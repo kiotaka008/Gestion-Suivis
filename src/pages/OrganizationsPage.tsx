@@ -21,6 +21,8 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { Dropdown } from '../components/ui/Dropdown';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Modal } from '../components/ui/Modal';
+import { Input } from '../components/ui/Input';
+import { Select } from '../components/ui/Select';
 import { StatCard } from '../components/dashboard/StatCard';
 import { CreateOrganizationModal } from '../components/platform/CreateOrganizationModal';
 import {
@@ -31,15 +33,12 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/Table';
-import { mockOrganizations } from '../mocks/organizations';
-import { formatMGA } from '../utils/currency';
+import { Alert } from '../components/ui/Alert';
+import { Spinner } from '../components/ui/Spinner';
+import { platformService, type CreateOrganizationPayload } from '../services/platformService';
+import { messageErreur, useChargement } from '../hooks/useChargement';
+import { formatMGA, PLAN_LABELS } from '../utils/currency';
 import type { Organization, OrganizationStatus, PlanId } from '../types/models';
-
-const PLAN_LABELS: Record<PlanId, string> = {
-  starter: 'Starter',
-  pro: 'Pro',
-  enterprise: 'Enterprise',
-};
 
 function statusLabel(status: OrganizationStatus) {
   switch (status) {
@@ -67,7 +66,10 @@ function formatCurrency(value: number) {
   return formatMGA(value);
 }
 
-function formatDate(value: string) {
+const AUCUNE: Organization[] = [];
+
+function formatDate(value?: string | null) {
+  if (!value) return '—';
   return new Date(value).toLocaleDateString('fr-FR', {
     day: '2-digit',
     month: 'short',
@@ -76,7 +78,9 @@ function formatDate(value: string) {
 }
 
 export function OrganizationsPage() {
-  const [organizations, setOrganizations] = useState<Organization[]>(mockOrganizations);
+  const { data, setData, error, setError, isLoading } = useChargement(platformService.organizations);
+  const organizations = data ?? AUCUNE;
+  const [isBusy, setIsBusy] = useState(false);
   const [search, setSearch] = useState('');
   const [plan, setPlan] = useState('all');
   const [status, setStatus] = useState('all');
@@ -91,7 +95,7 @@ export function OrganizationsPage() {
       result = result.filter(
         (organization) =>
           organization.name.toLowerCase().includes(q) ||
-          organization.ownerEmail.toLowerCase().includes(q) ||
+          (organization.ownerEmail ?? '').toLowerCase().includes(q) ||
           organization.slug.toLowerCase().includes(q)
       );
     }
@@ -113,29 +117,50 @@ export function OrganizationsPage() {
     [organizations]
   );
 
-  const handleCreate = (organization: Organization) => {
-    setOrganizations((previous) => [organization, ...previous]);
+  const handleCreate = async (payload: CreateOrganizationPayload) => {
+    const creee = await platformService.createOrganization(payload);
+    setData((avant) => [creee, ...(avant ?? [])]);
   };
 
-  const toggleStatus = (organization: Organization) => {
-    setOrganizations((previous) =>
-      previous.map((item) =>
-        item.id === organization.id
-          ? {
-              ...item,
-              status: item.status === 'suspended' ? 'active' : 'suspended',
-            }
-          : item
-      )
-    );
-    setSelected(null);
+  const modifier = async (
+    organization: Organization,
+    payload: { plan?: PlanId; status?: OrganizationStatus; seats?: number }
+  ) => {
+    setError(null);
+    setIsBusy(true);
+    try {
+      const maj = await platformService.updateOrganization(organization.id, payload);
+      setData((avant) => (avant ?? []).map((item) => (item.id === maj.id ? maj : item)));
+      setSelected((ouverte) => (ouverte?.id === maj.id ? maj : ouverte));
+    } catch (err) {
+      setError(messageErreur(err));
+    } finally {
+      setIsBusy(false);
+    }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteTarget) return;
-    setOrganizations((previous) => previous.filter((item) => item.id !== deleteTarget.id));
-    setDeleteTarget(null);
+    setError(null);
+    setIsBusy(true);
+    try {
+      await platformService.removeOrganization(deleteTarget.id);
+      setData((avant) => (avant ?? []).filter((item) => item.id !== deleteTarget.id));
+    } catch (err) {
+      setError(messageErreur(err));
+    } finally {
+      setIsBusy(false);
+      setDeleteTarget(null);
+    }
   };
+
+  if (isLoading) {
+    return (
+      <Container className="flex justify-center py-16">
+        <Spinner size="lg" />
+      </Container>
+    );
+  }
 
   return (
     <Container className="py-6">
@@ -148,6 +173,12 @@ export function OrganizationsPage() {
           </Button>
         }
       />
+
+      {error && (
+        <Alert variant="danger" className="mt-6">
+          {error}
+        </Alert>
+      )}
 
       <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -301,6 +332,25 @@ export function OrganizationsPage() {
                             icon: <Eye className="h-4 w-4" />,
                             onClick: () => setSelected(organization),
                           },
+                          ...(organization.requestedPlan
+                            ? [
+                                {
+                                  label: `Valider le plan ${PLAN_LABELS[organization.requestedPlan]}`,
+                                  icon: <TrendingUp className="h-4 w-4" />,
+                                  onClick: () =>
+                                    void modifier(organization, { plan: organization.requestedPlan ?? undefined }),
+                                },
+                              ]
+                            : []),
+                          ...(organization.status === 'trial'
+                            ? [
+                                {
+                                  label: "Activer l'abonnement",
+                                  icon: <PlayCircle className="h-4 w-4" />,
+                                  onClick: () => void modifier(organization, { status: 'active' as const }),
+                                },
+                              ]
+                            : []),
                           {
                             label:
                               organization.status === 'suspended' ? 'Réactiver' : 'Suspendre',
@@ -310,7 +360,10 @@ export function OrganizationsPage() {
                               ) : (
                                 <PauseCircle className="h-4 w-4" />
                               ),
-                            onClick: () => toggleStatus(organization),
+                            onClick: () =>
+                              void modifier(organization, {
+                                status: organization.status === 'suspended' ? 'active' : 'suspended',
+                              }),
                           },
                           {
                             label: 'Supprimer',
@@ -349,6 +402,7 @@ export function OrganizationsPage() {
       >
         {selected && (
           <div className="space-y-5">
+            {error && <Alert variant="danger">{error}</Alert>}
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={statusVariant(selected.status)}>{statusLabel(selected.status)}</Badge>
               <Badge variant="muted">{PLAN_LABELS[selected.plan]}</Badge>
@@ -356,16 +410,40 @@ export function OrganizationsPage() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
+              <Select
+                label="Plan"
+                name="detailPlan"
+                value={selected.plan}
+                disabled={isBusy}
+                onChange={(e) => void modifier(selected, { plan: e.target.value as PlanId })}
+                options={(Object.keys(PLAN_LABELS) as PlanId[]).map((p) => ({ value: p, label: PLAN_LABELS[p] }))}
+              />
+              <Input
+                key={`${selected.id}-${selected.seats}`}
+                label="Sièges"
+                name="detailSeats"
+                type="number"
+                min={1}
+                defaultValue={selected.seats}
+                disabled={isBusy}
+                onBlur={(e) => {
+                  const sieges = Math.floor(Number(e.target.value));
+                  if (sieges >= 1 && sieges !== selected.seats) void modifier(selected, { seats: sieges });
+                }}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-lg border border-border p-4">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">Administrateur</p>
-                <p className="mt-1 text-sm font-medium text-foreground">{selected.ownerName}</p>
+                <p className="mt-1 text-sm font-medium text-foreground">{selected.ownerName ?? '—'}</p>
                 <p className="text-xs text-muted-foreground">{selected.ownerEmail}</p>
               </div>
               <div className="rounded-lg border border-border p-4">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">Pays</p>
                 <p className="mt-1 flex items-center gap-2 text-sm font-medium text-foreground">
                   <Globe2 className="h-4 w-4 text-muted-foreground" />
-                  {selected.country}
+                  {selected.country ?? '—'}
                 </p>
               </div>
               <div className="rounded-lg border border-border p-4">
@@ -404,10 +482,11 @@ export function OrganizationsPage() {
       <ConfirmDialog
         isOpen={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={handleDelete}
+        onConfirm={() => void handleDelete()}
         title="Supprimer l'organisation ?"
         description={`L'organisation "${deleteTarget?.name}" et ses données seront définitivement supprimées.`}
         confirmLabel="Supprimer"
+        isLoading={isBusy}
       />
     </Container>
   );

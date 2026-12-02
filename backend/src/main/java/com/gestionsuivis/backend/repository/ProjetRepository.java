@@ -21,6 +21,8 @@ public interface ProjetRepository extends JpaRepository<Projet, UUID>, JpaSpecif
 
     boolean existsByIdAndMembresUtilisateurId(UUID projetId, UUID utilisateurId);
 
+    long countByStatut(StatutProjet statut);
+
     boolean existsByChefDeProjetId(UUID utilisateurId);
 
     List<Projet> findByMembresUtilisateurId(UUID utilisateurId);

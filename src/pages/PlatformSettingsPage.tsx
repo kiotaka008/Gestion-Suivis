@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Building2, Globe2, Mail, ShieldCheck, Sparkles, Save, Receipt, History } from 'lucide-react';
+import { Building2, Globe2, Mail, Save, Receipt } from 'lucide-react';
 import { Container } from '../components/ui/Container';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
@@ -8,8 +8,10 @@ import { Select } from '../components/ui/Select';
 import { Switch } from '../components/ui/Switch';
 import { Button } from '../components/ui/Button';
 import { Alert } from '../components/ui/Alert';
-import { Badge } from '../components/ui/Badge';
-import { APP_DOMAIN, APP_NAME, APP_SUPPORT_EMAIL } from '../constants/brand';
+import { Spinner } from '../components/ui/Spinner';
+import { platformService } from '../services/platformService';
+import { messageErreur, useChargement } from '../hooks/useChargement';
+import type { PlatformSettings } from '../types/models';
 import { formatMGA, PLAN_LABELS, PLAN_PRICES_EUR } from '../utils/currency';
 
 const PLAN_ORDER = ['starter', 'pro', 'enterprise'] as const;
@@ -20,33 +22,54 @@ const PLAN_SEATS: Record<string, string> = {
   enterprise: 'Utilisateurs illimités',
 };
 
-const AUDIT_LOG = [
-  { action: 'Connexion administrateur', detail: 'Nadia Rakoto · owner@altiora-prest.com', time: 'Il y a 12 min' },
-  { action: 'Organisation créée', detail: 'Horizon Conseil · essai Pro', time: 'Il y a 2 h' },
-  { action: 'Plan modifié', detail: 'Nova Industries · Enterprise', time: 'Hier' },
-  { action: 'Facture réglée', detail: 'INV-2026-112 · 6 450 000 Ar', time: 'Il y a 2 jours' },
-];
-
 export function PlatformSettingsPage() {
-  const [name, setName] = useState(APP_NAME);
-  const [domain, setDomain] = useState(APP_DOMAIN);
-  const [supportEmail, setSupportEmail] = useState(APP_SUPPORT_EMAIL);
-  const [trialDays, setTrialDays] = useState('14');
-  const [currency, setCurrency] = useState('MGA');
-  const [selfSignup, setSelfSignup] = useState(true);
-  const [aiAssistant, setAiAssistant] = useState(true);
-  const [maintenance, setMaintenance] = useState(false);
+  const { data, error, isLoading } = useChargement(platformService.settings);
+  if (isLoading || !data) {
+    return (
+      <Container className="flex justify-center py-16">
+        {isLoading ? <Spinner size="lg" /> : <Alert variant="danger">{error ?? 'Chargement impossible.'}</Alert>}
+      </Container>
+    );
+  }
+  return <Formulaire initial={data} />;
+}
+
+function Formulaire({ initial }: { initial: PlatformSettings }) {
+  const [name, setName] = useState(initial.name);
+  const [domain, setDomain] = useState(initial.domain);
+  const [supportEmail, setSupportEmail] = useState(initial.supportEmail);
+  const [trialDays, setTrialDays] = useState(String(initial.trialDays));
+  const [currency, setCurrency] = useState(initial.currency);
+  const [selfSignup, setSelfSignup] = useState(initial.selfSignup);
+  const [aiAssistant, setAiAssistant] = useState(initial.aiAssistant);
+  const [maintenance, setMaintenance] = useState(initial.maintenance);
   const [saved, setSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsSaving(true);
     setSaved(false);
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    setIsSaving(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
+    setError(null);
+    try {
+      await platformService.updateSettings({
+        name: name.trim(),
+        domain: domain.trim(),
+        supportEmail: supportEmail.trim(),
+        trialDays: Math.floor(Number(trialDays)),
+        currency,
+        selfSignup,
+        aiAssistant,
+        maintenance,
+      });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
+    } catch (err) {
+      setError(messageErreur(err));
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -56,14 +79,19 @@ export function PlatformSettingsPage() {
         description="Configuration globale d'ALTIORA-PREST : identité, facturation et fonctionnalités."
       />
 
+      {error && (
+        <Alert variant="danger" className="mt-6">
+          {error}
+        </Alert>
+      )}
       {saved && (
         <Alert variant="success" className="mt-6">
           Les paramètres de la plateforme ont été enregistrés.
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-6 grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      <form onSubmit={handleSubmit} className="mt-6 max-w-4xl">
+        <div className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle>Identité de la plateforme</CardTitle>
@@ -171,7 +199,7 @@ export function PlatformSettingsPage() {
                     Permettre aux entreprises de créer un compte sans validation.
                   </p>
                 </div>
-                <Switch checked={selfSignup} onChange={(e) => setSelfSignup(e.target.checked)} />
+                <Switch aria-label="Inscription libre" checked={selfSignup} onChange={(e) => setSelfSignup(e.target.checked)} />
               </div>
               <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-4">
                 <div>
@@ -180,7 +208,7 @@ export function PlatformSettingsPage() {
                     Activer l'assistant IA pour toutes les organisations abonnées.
                   </p>
                 </div>
-                <Switch checked={aiAssistant} onChange={(e) => setAiAssistant(e.target.checked)} />
+                <Switch aria-label="Assistant IA" checked={aiAssistant} onChange={(e) => setAiAssistant(e.target.checked)} />
               </div>
               <div className="flex items-center justify-between gap-4 rounded-lg border border-danger/30 bg-danger/5 p-4">
                 <div>
@@ -189,7 +217,7 @@ export function PlatformSettingsPage() {
                     Bloquer temporairement l'accès à la plateforme.
                   </p>
                 </div>
-                <Switch checked={maintenance} onChange={(e) => setMaintenance(e.target.checked)} />
+                <Switch aria-label="Mode maintenance" checked={maintenance} onChange={(e) => setMaintenance(e.target.checked)} />
               </div>
             </CardContent>
           </Card>
@@ -201,73 +229,6 @@ export function PlatformSettingsPage() {
           </div>
         </div>
 
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>État de la plateforme</CardTitle>
-              <CardDescription>Informations de déploiement.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Version</span>
-                <Badge variant="muted">v2.4.0</Badge>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Environnement</span>
-                <Badge variant="success">Production</Badge>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Région</span>
-                <span className="font-medium text-foreground">EU-West</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Dernier déploiement</span>
-                <span className="font-medium text-foreground">Aujourd'hui</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Sécurité</CardTitle>
-              <CardDescription>Bonnes pratiques activées.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <ShieldCheck className="h-4 w-4 text-success" />
-                Authentification à deux facteurs obligatoire
-              </div>
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <ShieldCheck className="h-4 w-4 text-success" />
-                Chiffrement des données au repos
-              </div>
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Sparkles className="h-4 w-4 text-primary" />
-                Journal d'audit activé
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <History className="h-5 w-5 text-muted-foreground" />
-                Journal d'audit
-              </CardTitle>
-              <CardDescription>Dernières actions sur la plateforme.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              {AUDIT_LOG.map((entry) => (
-                <div key={entry.action} className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-medium text-foreground">{entry.action}</p>
-                    <p className="truncate text-xs text-muted-foreground">{entry.detail}</p>
-                  </div>
-                  <span className="shrink-0 text-[11px] text-muted-foreground">{entry.time}</span>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
       </form>
     </Container>
   );

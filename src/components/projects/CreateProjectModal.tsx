@@ -7,7 +7,7 @@ import { Select } from '../ui/Select';
 import { Button } from '../ui/Button';
 import { Alert } from '../ui/Alert';
 import type { Project, Priority, ProjectStatus, User } from '../../types/models';
-import { aEteVide, champsModifies, MESSAGE_DATE_NON_EFFACABLE, normaliser } from '../../utils/modifications';
+import { aEteVide, champsModifies, normaliser } from '../../utils/modifications';
 
 export interface CreateProjectModalProps {
   isOpen: boolean;
@@ -118,14 +118,13 @@ export function CreateProjectModal({ isOpen, onClose, onCreate, project, owners,
       return;
     }
 
-    let donnees: Partial<Project> = {};
+    let donnees: Partial<Project> & { clearFields?: string[] } = {};
     if (isEdit) {
-      // D2 : une date vidée ne peut pas encore être effacée par le backend, on bloque explicitement.
-      if (aEteVide(reference.startDate, form.startDate) || aEteVide(reference.dueDate, form.dueDate)) {
-        setError(MESSAGE_DATE_NON_EFFACABLE);
-        return;
-      }
       donnees = donneesModifiees();
+      // Un champ vidé est nommé explicitement : une valeur absente signifie « inchangé ».
+      const vides = (['startDate', 'dueDate'] as const).filter((champ) => aEteVide(reference[champ], form[champ]));
+      vides.forEach((champ) => delete donnees[champ]);
+      if (vides.length > 0) donnees.clearFields = vides;
       // D1 : rien n'a changé, aucune requête.
       if (Object.keys(donnees).length === 0) {
         handleClose();

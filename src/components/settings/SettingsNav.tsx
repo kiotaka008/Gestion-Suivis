@@ -1,21 +1,10 @@
-import { User, Bell, Shield, Sliders, Plug, Building2 } from 'lucide-react';
+import { Building2, User, Bell, Shield, Sliders, Plug } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
-export type SettingsSection =
-  | 'organization'
-  | 'profile'
-  | 'notifications'
-  | 'security'
-  | 'preferences'
-  | 'integrations';
+export type SettingsSection = 'organization' | 'profile' | 'notifications' | 'security' | 'preferences' | 'integrations';
 
-type Section = {
-  id: SettingsSection;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-};
-
-const BASE_SECTIONS: Section[] = [
+const SECTIONS: { id: SettingsSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'organization', label: 'Organisation', icon: Building2 },
   { id: 'profile', label: 'Profil', icon: User },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'security', label: 'Sécurité', icon: Shield },
@@ -23,28 +12,19 @@ const BASE_SECTIONS: Section[] = [
   { id: 'integrations', label: 'Intégrations', icon: Plug },
 ];
 
-const ORGANIZATION_SECTION: Section = {
-  id: 'organization',
-  label: 'Organisation',
-  icon: Building2,
-};
-
 export interface SettingsNavProps {
   active: SettingsSection;
   onChange: (section: SettingsSection) => void;
-  /** Affiche la section de gestion de l'organisation (admin client). */
-  isAdmin?: boolean;
+  sections?: SettingsSection[];
 }
 
-export function SettingsNav({ active, onChange, isAdmin = false }: SettingsNavProps) {
-  const sections = isAdmin ? [ORGANIZATION_SECTION, ...BASE_SECTIONS] : BASE_SECTIONS;
-
+export function SettingsNav({ active, onChange, sections }: SettingsNavProps) {
   return (
     <nav
       className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible"
       aria-label="Sections des paramètres"
     >
-      {sections.map((section) => (
+      {SECTIONS.filter((section) => !sections || sections.includes(section.id)).map((section) => (
         <button
           key={section.id}
           onClick={() => onChange(section.id)}

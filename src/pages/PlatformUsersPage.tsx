@@ -19,10 +19,9 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/Table';
-import { platformTeam } from '../mocks/platform';
-import type { PlatformUser } from '../types/models';
-
-type PlatformRole = PlatformUser['role'];
+import { platformService } from '../services/platformService';
+import { messageErreur, useChargement } from '../hooks/useChargement';
+import type { PlatformRole, PlatformUser } from '../types/models';
 
 const ROLE_LABELS: Record<PlatformRole, string> = {
   super_admin: 'Super administrateur',
@@ -36,7 +35,10 @@ const ROLE_VARIANTS: Record<PlatformRole, 'default' | 'info' | 'warning'> = {
   finance: 'warning',
 };
 
-function formatDateTime(value: string) {
+const AUCUN: PlatformUser[] = [];
+
+function formatDateTime(value?: string | null) {
+  if (!value) return 'Jamais connecté';
   return new Date(value).toLocaleDateString('fr-FR', {
     day: '2-digit',
     month: 'short',
@@ -45,7 +47,9 @@ function formatDateTime(value: string) {
 }
 
 export function PlatformUsersPage() {
-  const [team, setTeam] = useState<PlatformUser[]>(platformTeam);
+  const { data, setData, error: erreurPage, setError: setErreurPage } = useChargement(platformService.team);
+  const team = data ?? AUCUN;
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [search, setSearch] = useState('');
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [name, setName] = useState('');
@@ -62,7 +66,7 @@ export function PlatformUsersPage() {
     );
   }, [team, search]);
 
-  const handleInvite = () => {
+  const handleInvite = async () => {
     setError(null);
     if (!name.trim()) {
       setError('Le nom est obligatoire.');
@@ -73,30 +77,29 @@ export function PlatformUsersPage() {
       return;
     }
 
-    setTeam((previous) => [
-      {
-        id: `sa-${Date.now()}`,
-        name: name.trim(),
-        email: email.trim().toLowerCase(),
-        role,
-        isActive: true,
-        lastActiveAt: new Date().toISOString(),
-      },
-      ...previous,
-    ]);
-
-    setName('');
-    setEmail('');
-    setRole('support');
-    setIsInviteOpen(false);
+    setIsSubmitting(true);
+    try {
+      const membre = await platformService.invite({ name: name.trim(), email: email.trim().toLowerCase(), role });
+      setData((avant) => [membre, ...(avant ?? [])]);
+      setName('');
+      setEmail('');
+      setRole('support');
+      setIsInviteOpen(false);
+    } catch (err) {
+      setError(messageErreur(err));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const toggleActive = (member: PlatformUser) => {
-    setTeam((previous) =>
-      previous.map((item) =>
-        item.id === member.id ? { ...item, isActive: !item.isActive } : item
-      )
-    );
+  const toggleActive = async (member: PlatformUser) => {
+    setErreurPage(null);
+    try {
+      const maj = await platformService.setMemberActive(member.id, !member.isActive);
+      setData((avant) => (avant ?? []).map((item) => (item.id === maj.id ? maj : item)));
+    } catch (err) {
+      setErreurPage(messageErreur(err));
+    }
   };
 
   return (
@@ -110,6 +113,12 @@ export function PlatformUsersPage() {
           </Button>
         }
       />
+
+      {erreurPage && (
+        <Alert variant="danger" className="mt-6">
+          {erreurPage}
+        </Alert>
+      )}
 
       <div className="mt-6 grid gap-4 md:grid-cols-3">
         <StatCard
@@ -197,7 +206,7 @@ export function PlatformUsersPage() {
                       {
                         label: member.isActive ? 'Désactiver' : 'Réactiver',
                         icon: <UserCog className="h-4 w-4" />,
-                        onClick: () => toggleActive(member),
+                        onClick: () => void toggleActive(member),
                       },
                     ]}
                   />
@@ -218,7 +227,9 @@ export function PlatformUsersPage() {
             <Button variant="outline" onClick={() => setIsInviteOpen(false)}>
               Annuler
             </Button>
-            <Button onClick={handleInvite}>Envoyer l'invitation</Button>
+            <Button onClick={() => void handleInvite()} isLoading={isSubmitting}>
+              Envoyer l'invitation
+            </Button>
           </>
         }
       >

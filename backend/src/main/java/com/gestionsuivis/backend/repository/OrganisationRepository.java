@@ -1,6 +1,7 @@
 package com.gestionsuivis.backend.repository;
 
 import com.gestionsuivis.backend.entity.Organisation;
+import com.gestionsuivis.backend.entity.StatutOrganisation;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -14,6 +15,12 @@ import java.util.UUID;
 public interface OrganisationRepository extends JpaRepository<Organisation, UUID> {
 
     Optional<Organisation> findBySlugIgnoreCase(String slug);
+
+    Optional<Organisation> findByPlateformeTrue();
+
+    boolean existsByIdAndStatut(UUID id, StatutOrganisation statut);
+
+    boolean existsBySlugIgnoreCase(String slug);
 
     /**
      * Verrouille la ligne de l'organisation jusqu'à la fin de la transaction courante : point de

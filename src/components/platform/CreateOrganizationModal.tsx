@@ -6,21 +6,14 @@ import { Select } from '../ui/Select';
 import { Button } from '../ui/Button';
 import { Alert } from '../ui/Alert';
 import { formatMGA, PLAN_PRICES_EUR } from '../../utils/currency';
-import type { Organization, PlanId } from '../../types/models';
+import type { PlanId } from '../../types/models';
+import type { CreateOrganizationPayload } from '../../services/platformService';
+import { messageErreur } from '../../hooks/useChargement';
 
 export interface CreateOrganizationModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreate: (organization: Organization) => void;
-}
-
-function slugify(value: string) {
-  return value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '');
+  onCreate: (organization: CreateOrganizationPayload) => Promise<void>;
 }
 
 export function CreateOrganizationModal({ isOpen, onClose, onCreate }: CreateOrganizationModalProps) {
@@ -31,6 +24,7 @@ export function CreateOrganizationModal({ isOpen, onClose, onCreate }: CreateOrg
   const [plan, setPlan] = useState<PlanId>('pro');
   const [seats, setSeats] = useState('10');
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const reset = () => {
     setName('');
@@ -47,7 +41,7 @@ export function CreateOrganizationModal({ isOpen, onClose, onCreate }: CreateOrg
     onClose();
   };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
 
@@ -66,28 +60,23 @@ export function CreateOrganizationModal({ isOpen, onClose, onCreate }: CreateOrg
       return;
     }
 
-    const now = new Date();
-    const renewal = new Date(now);
-    renewal.setDate(renewal.getDate() + 14);
-
-    onCreate({
-      id: `org-${Date.now()}`,
-      name: name.trim(),
-      slug: slugify(name),
-      plan,
-      status: 'trial',
-      seats: seatCount,
-      seatsUsed: 1,
-      mrr: 0,
-      ownerName: ownerName.trim() || 'Administrateur',
-      ownerEmail: ownerEmail.trim().toLowerCase(),
-      country: country.trim() || '—',
-      createdAt: now.toISOString(),
-      renewalDate: renewal.toISOString(),
-    });
-
-    reset();
-    onClose();
+    setIsSubmitting(true);
+    try {
+      await onCreate({
+        name: name.trim(),
+        ownerName: ownerName.trim() || undefined,
+        ownerEmail: ownerEmail.trim().toLowerCase(),
+        country: country.trim() || undefined,
+        plan,
+        seats: Math.floor(seatCount),
+      });
+      reset();
+      onClose();
+    } catch (err) {
+      setError(messageErreur(err));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -95,14 +84,14 @@ export function CreateOrganizationModal({ isOpen, onClose, onCreate }: CreateOrg
       isOpen={isOpen}
       onClose={handleClose}
       title="Nouvelle organisation"
-      description="Créez un espace client et démarrez un essai gratuit."
+      description="L'administrateur recevra par email un lien pour choisir son mot de passe."
       size="lg"
       footer={
         <>
           <Button variant="outline" onClick={handleClose}>
             Annuler
           </Button>
-          <Button type="submit" form="create-organization-form">
+          <Button type="submit" form="create-organization-form" isLoading={isSubmitting}>
             Créer l'organisation
           </Button>
         </>

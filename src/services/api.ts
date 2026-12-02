@@ -20,7 +20,7 @@ const api: AxiosInstance = axios.create({
 });
 
 /** Routes pour lesquelles un 401 signifie « identifiants refusés », pas « session expirée ». */
-const ROUTES_CONNEXION = ['/auth/login', '/auth/google', '/auth/me'];
+const ROUTES_CONNEXION = ['/auth/login', '/auth/me'];
 
 interface CorpsErreur {
   message?: string;

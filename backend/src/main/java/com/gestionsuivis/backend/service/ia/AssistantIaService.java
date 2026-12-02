@@ -61,12 +61,12 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Assistant IA côté backend (React → Spring Boot → FastAPI → Gemini).
+ * Assistant IA côté backend (React → Spring Boot → FastAPI → fournisseur IA).
  * <ul>
  *   <li>authentifie l'utilisateur et vérifie ses droits avant tout appel ;</li>
  *   <li>n'envoie au service IA que des données qu'il a le droit de voir ;</li>
  *   <li>conserve l'historique des conversations dans la base (FastAPI est sans état) ;</li>
- *   <li>n'appelle jamais Gemini directement et ne fait pas de nouvelle tentative.</li>
+ *   <li>n'appelle jamais fournisseur IA directement et ne fait pas de nouvelle tentative.</li>
  * </ul>
  * L'appel au service IA (jusqu'à 60 s) est fait hors transaction pour ne pas
  * bloquer de connexion à la base.
@@ -236,7 +236,9 @@ public class AssistantIaService {
             if (description != null && description.length() > ServiceIaClient.LONGUEUR_MAX_DESCRIPTION_PROJET) {
                 description = description.substring(0, ServiceIaClient.LONGUEUR_MAX_DESCRIPTION_PROJET);
             }
-            return new Donnees(new AnalyseRisquesIaRequete(projet.getNom(), description, lignes, LANGUE),
+            String nom = projet.getNom().length() <= ServiceIaClient.LONGUEUR_MAX_NOM_PROJET ? projet.getNom()
+                    : projet.getNom().substring(0, ServiceIaClient.LONGUEUR_MAX_NOM_PROJET);
+            return new Donnees(new AnalyseRisquesIaRequete(nom, description, lignes, LANGUE),
                     suivi.indicateursRisque(projetId).getFirst());
         });
 

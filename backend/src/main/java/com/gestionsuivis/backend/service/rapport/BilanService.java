@@ -36,8 +36,8 @@ import java.util.UUID;
  * Bilans par employé, projet ou global, sur une période, calculés
  * côté backend sur les seules données visibles par l'utilisateur connecté.
  * <p>
- * Une activité appartient à la période si son échéance y tombe, ou, sans
- * échéance, si elle a été créée pendant la période.
+ * Une activité terminée appartient à la période de son achèvement ; sinon à celle de son
+ * échéance ou, sans échéance, de sa création.
  */
 @Service
 @RequiredArgsConstructor
@@ -144,6 +144,9 @@ public class BilanService {
     }
 
     static LocalDate dateReference(Activite activite, ZoneId zone) {
+        if (activite.dateFin() != null) {
+            return activite.dateFin().atZone(zone).toLocalDate();
+        }
         if (activite.getDateEcheance() != null) {
             return activite.getDateEcheance();
         }

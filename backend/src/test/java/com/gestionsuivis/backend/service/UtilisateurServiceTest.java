@@ -112,6 +112,27 @@ class UtilisateurServiceTest {
     // ---------------------------------------------------------------- création
 
     @Test
+    void roleSuperAdmin_jamaisAttribuableParUnClient() {
+        connecter(admin);
+        assertThatThrownBy(() -> service.creer(new CreerUtilisateurRequest("Pirate", "p@exemple.com",
+                Role.SUPER_ADMIN, "MotDePasse123", null))).isInstanceOf(AccesInterditException.class);
+        verify(utilisateurs, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void creation_refuseeQuandTousLesSiegesSontUtilises() {
+        connecter(admin);
+        com.gestionsuivis.backend.entity.Organisation o = new com.gestionsuivis.backend.entity.Organisation();
+        o.setSieges(3);
+        when(organisations.verrouiller(any())).thenReturn(Optional.of(o));
+        when(utilisateurs.countByActifTrue()).thenReturn(3L);
+        assertThatThrownBy(() -> service.creer(new CreerUtilisateurRequest("Nouveau", "n@exemple.com",
+                Role.EMPLOYE, "MotDePasse123", null)))
+                .isInstanceOf(com.gestionsuivis.backend.exception.ConflitMetierException.class);
+        verify(utilisateurs, never()).saveAndFlush(any());
+    }
+
+    @Test
     void creation_reserveeALAdministrateur() {
         connecter(manager);
         assertThatThrownBy(() -> service.creer(new CreerUtilisateurRequest("Nouveau", "n@exemple.com",

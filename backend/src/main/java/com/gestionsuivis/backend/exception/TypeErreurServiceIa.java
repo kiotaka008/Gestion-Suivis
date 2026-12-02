@@ -7,12 +7,12 @@ import org.springframework.http.HttpStatusCode;
  * <p>
  * Chaque catégorie porte le code HTTP que le backend devrait renvoyer au frontend
  * et un message générique en français. Le message d'origine de FastAPI n'est
- * jamais réutilisé : il peut contenir le texte brut de Gemini ou une partie des
+ * jamais réutilisé : il peut contenir le texte brut de fournisseur IA ou une partie des
  * données envoyées.
  */
 public enum TypeErreurServiceIa {
 
-    /** Service non configuré, injoignable, trop lent, ou en erreur côté IA/Gemini. */
+    /** Service non configuré, injoignable, trop lent, ou en erreur côté IA/fournisseur IA. */
     INDISPONIBLE(503,
             "Le service d'assistance IA est momentanément indisponible. Veuillez réessayer plus tard."),
 

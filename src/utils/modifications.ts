@@ -10,12 +10,6 @@
  * casse d'un email, « 60 » contre 60, date vide contre absente) ne compte pas comme une modification.
  */
 
-/** D2 : le backend ne sait pas encore effacer une date (une valeur absente signifie « inchangé »). */
-export const MESSAGE_DATE_NON_EFFACABLE = "L'effacement d'une date n'est pas encore pris en charge.";
-
-/** D2 : le backend ne sait pas encore retirer le responsable d'une activité. */
-export const MESSAGE_RESPONSABLE_NON_RETIRABLE = "Le retrait du responsable n'est pas encore pris en charge.";
-
 /** Transforme une valeur de formulaire en valeur comparable. */
 export type Normaliseur = (valeur: unknown) => unknown;
 
@@ -54,9 +48,8 @@ export function champsModifies<T extends object>(
 }
 
 /**
- * Vrai si l'utilisateur a vidé un champ qui avait une valeur : le backend ne sait pas encore
- * effacer une date ni retirer un responsable (une valeur absente signifie « inchangé »),
- * la soumission doit alors être bloquée avec un message explicite.
+ * Vrai si l'utilisateur a vidé un champ qui avait une valeur : le champ doit alors
+ * être nommé dans `clearFields` (une valeur absente signifie « inchangé »).
  */
 export function aEteVide(valeurReference: unknown, valeurActuelle: unknown): boolean {
   return normaliser.texte(valeurReference) !== '' && normaliser.texte(valeurActuelle) === '';

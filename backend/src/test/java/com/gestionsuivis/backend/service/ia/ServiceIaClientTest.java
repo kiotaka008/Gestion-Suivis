@@ -48,14 +48,14 @@ class ServiceIaClientTest {
     private static final String URL = "http://ia.test";
     private static final String CLE = "cle-interne-de-test-1234567890";
     private static final String QUESTION = "Quels projets du département Finance sont en retard ?";
-    private static final String MESSAGE_GEMINI_BRUT = "Requête invalide envoyée au LLM : 400 INVALID_ARGUMENT secret-gemini";
+    private static final String MESSAGE_FOURNISSEUR_BRUT = "Requête invalide envoyée au LLM : 400 INVALID_ARGUMENT secret-provider";
 
     private static final String REPONSE_CHAT = """
             {
               "message": { "role": "assistant", "content": "Deux projets sont en retard." },
               "conversation_id": "c-1",
               "usage": { "prompt_tokens": 103, "completion_tokens": 40, "total_tokens": 517 },
-              "model": "gemini-3.8-flash",
+              "model": "llama-3.3-70b-versatile",
               "created_at": "2026-10-09T11:31:24",
               "champ_inconnu": true
             }
@@ -83,8 +83,8 @@ class ServiceIaClientTest {
             assertThat(journal).as("la clé interne ne doit jamais être journalisée").doesNotContain(CLE);
             assertThat(journal).as("le contenu des messages ne doit jamais être journalisé")
                     .doesNotContain(QUESTION).doesNotContain("Deux projets sont en retard");
-            assertThat(journal).as("le message brut de FastAPI/Gemini ne doit pas être journalisé")
-                    .doesNotContain("secret-gemini");
+            assertThat(journal).as("le message brut de FastAPI/fournisseur IA ne doit pas être journalisé")
+                    .doesNotContain("secret-provider");
         } finally {
             logs.close();
         }
@@ -137,7 +137,7 @@ class ServiceIaClientTest {
         assertThat(reponse.usage().jetonsPrompt()).isEqualTo(103);
         assertThat(reponse.usage().jetonsReponse()).isEqualTo(40);
         assertThat(reponse.usage().jetonsTotal()).isEqualTo(517);
-        assertThat(reponse.modele()).isEqualTo("gemini-3.8-flash");
+        assertThat(reponse.modele()).isEqualTo("llama-3.3-70b-versatile");
         assertThat(reponse.horodatageUtc())
                 .contains(OffsetDateTime.of(2026, 10, 9, 11, 31, 24, 0, ZoneOffset.UTC));
     }
@@ -199,14 +199,14 @@ class ServiceIaClientTest {
     }
 
     @Test
-    void cleGeminiInvalide_401FormatError_donneIndisponible() {
-        verifierErreur(erreurPour(erreurIa(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Clé API Gemini invalide ou expirée.")),
+    void cleFournisseurInvalide_401FormatError_donneIndisponible() {
+        verifierErreur(erreurPour(erreurIa(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Clé API du fournisseur invalide ou expirée.")),
                 TypeErreurServiceIa.INDISPONIBLE, 503, 401);
     }
 
     @Test
-    void quotaGemini_402_donneIndisponible() {
-        verifierErreur(erreurPour(erreurIa(HttpStatus.PAYMENT_REQUIRED, "LLM_QUOTA_EXCEEDED", "Quota Gemini dépassé.")),
+    void quotaFournisseur_402_donneIndisponible() {
+        verifierErreur(erreurPour(erreurIa(HttpStatus.PAYMENT_REQUIRED, "LLM_QUOTA_EXCEEDED", "Quota du fournisseur dépassé.")),
                 TypeErreurServiceIa.INDISPONIBLE, 503, 402);
     }
 
@@ -253,8 +253,8 @@ class ServiceIaClientTest {
     }
 
     @Test
-    void erreurGemini_502_donneIndisponibleSansReprendreLeMessageBrut() {
-        ServiceIaException erreur = erreurPour(erreurIa(HttpStatus.BAD_GATEWAY, "LLM_ERROR", MESSAGE_GEMINI_BRUT));
+    void erreurFournisseur_502_donneIndisponibleSansReprendreLeMessageBrut() {
+        ServiceIaException erreur = erreurPour(erreurIa(HttpStatus.BAD_GATEWAY, "LLM_ERROR", MESSAGE_FOURNISSEUR_BRUT));
 
         verifierErreur(erreur, TypeErreurServiceIa.INDISPONIBLE, 503, 502);
         assertThat(erreur.getCodeDistant()).contains("LLM_ERROR");
@@ -294,9 +294,9 @@ class ServiceIaClientTest {
 
     @Test
     void reponse200SansMessageAssistant_donneReponseInvalide() {
-        for (String corps : List.of("{\"model\":\"gemini\"}",
-                "{\"message\":{\"role\":\"user\",\"content\":\"écho\"},\"model\":\"gemini\"}",
-                "{\"message\":{\"role\":\"assistant\",\"content\":\"  \"},\"model\":\"gemini\"}")) {
+        for (String corps : List.of("{\"model\":\"llama-3.3-70b-versatile\"}",
+                "{\"message\":{\"role\":\"user\",\"content\":\"écho\"},\"model\":\"llama-3.3-70b-versatile\"}",
+                "{\"message\":{\"role\":\"assistant\",\"content\":\"  \"},\"model\":\"llama-3.3-70b-versatile\"}")) {
             serveur.reset();
             serveur.expect(requestTo(URL + "/api/ai/chat"))
                     .andRespond(withSuccess(corps, MediaType.APPLICATION_JSON));
@@ -319,10 +319,10 @@ class ServiceIaClientTest {
 
     @Test
     void messageDeLException_estToujoursGeneriqueEtSansCle() {
-        ServiceIaException erreur = erreurPour(erreurIa(HttpStatus.BAD_GATEWAY, "LLM_ERROR", MESSAGE_GEMINI_BRUT));
+        ServiceIaException erreur = erreurPour(erreurIa(HttpStatus.BAD_GATEWAY, "LLM_ERROR", MESSAGE_FOURNISSEUR_BRUT));
 
         assertThat(erreur.getMessage()).isEqualTo(TypeErreurServiceIa.INDISPONIBLE.messageUtilisateur());
-        assertThat(erreur.toString()).doesNotContain(CLE).doesNotContain("secret-gemini");
+        assertThat(erreur.toString()).doesNotContain(CLE).doesNotContain("secret-provider");
     }
 
     // ---------------------------------------------------------------- analyse de risques et rapport
@@ -335,7 +335,7 @@ class ServiceIaClientTest {
                 .andExpect(content().string("{\"project_name\":\"Budget\",\"activities\":[{\"title\":\"Saisie\","
                         + "\"status\":\"in_progress\",\"due_date\":\"2025-10-20\"}],\"language\":\"fr\"}"))
                 .andRespond(withSuccess("{\"overall_risk\":\"high\",\"risks\":[{\"level\":\"high\",\"title\":\"Retard\","
-                        + "\"description\":\"d\",\"recommendation\":\"r\"}],\"summary\":\"s\",\"model\":\"gemini\","
+                        + "\"description\":\"d\",\"recommendation\":\"r\"}],\"summary\":\"s\",\"model\":\"llama-3.3-70b-versatile\","
                         + "\"created_at\":\"2026-11-01T10:00:00\"}", MediaType.APPLICATION_JSON));
 
         java.util.Map<String, Object> ligne = new java.util.LinkedHashMap<>();
@@ -367,7 +367,7 @@ class ServiceIaClientTest {
         serveur.expect(requestTo(URL + "/api/ai/generate-report"))
                 .andExpect(content().string("{\"report_type\":\"weekly\",\"data\":{\"completionRate\":75.0},\"language\":\"fr\"}"))
                 .andRespond(withSuccess("{\"title\":\"Rapport\",\"content\":\"Contenu\",\"sections\":{\"a\":\"b\"},"
-                        + "\"model\":\"gemini\"}", MediaType.APPLICATION_JSON));
+                        + "\"model\":\"llama-3.3-70b-versatile\"}", MediaType.APPLICATION_JSON));
 
         var reponse = client.genererRapport(new com.gestionsuivis.backend.dto.ia.RapportIaRequete("weekly",
                 java.util.Map.of("completionRate", 75.0), "fr"));
@@ -459,7 +459,7 @@ class ServiceIaClientTest {
         assertThat(erreur.getStatutHttpSuggere().value()).isEqualTo(statutSuggere);
         assertThat(erreur.getStatutDistant()).contains(statutDistant);
         assertThat(erreur.getMessage()).isEqualTo(type.messageUtilisateur())
-                .doesNotContain("secret-gemini").doesNotContain(CLE).doesNotContain(QUESTION);
+                .doesNotContain("secret-provider").doesNotContain(CLE).doesNotContain(QUESTION);
     }
 
     private static ChatIaRequete requeteSimple() {

@@ -1,16 +1,17 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, Link } from 'react-router-dom';
-import { Mail, Lock, User as UserIcon, ArrowRight, Shield, Building2, CheckCircle2 } from 'lucide-react';
+import { Mail, Lock, User as UserIcon, ArrowRight, Shield, Building2 } from 'lucide-react';
 import { Input } from '../components/ui/Input';
 import { Checkbox } from '../components/ui/Checkbox';
 import { Alert } from '../components/ui/Alert';
 import { Spinner } from '../components/ui/Spinner';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
-import { BrandLogo } from '../components/brand/BrandLogo';
 import { useAuth } from '../hooks/useAuth';
 import { ROUTES } from '../constants/routes';
-import { APP_NAME } from '../constants/brand';
 import { ApiError } from '../services/ApiError';
+import { authService, type AuthConfig } from '../services/authService';
+import { BrandLogo } from '../components/brand/BrandLogo';
+import { APP_NAME } from '../constants/brand';
 import { getHomeRoute } from '../utils/permissions';
 import arriere from '../assets/arriere.png';
 
@@ -29,16 +30,43 @@ function FeatureChip({ icon, title, subtitle }: { icon: React.ReactNode; title: 
 }
 
 export function RegisterPage() {
-  const { isAuthenticated, isLoading, user } = useAuth();
+  const { isAuthenticated, isLoading, login, user } = useAuth();
   const navigate = useNavigate();
 
-  const [company, setCompany] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Identifiant (slug) de l'organisation à rejoindre, fourni par celle-ci (ex. demo-corp).
+  const [organization, setOrganization] = useState('');
+
+  // Créer l'espace de son entreprise, ou rejoindre une organisation existante, selon ce qui est ouvert.
+  const [company, setCompany] = useState('');
+  const [mode, setMode] = useState<'create' | 'join'>('create');
+  const [config, setConfig] = useState<AuthConfig | null>(null);
+  useEffect(() => {
+    let annule = false;
+    authService
+      .config()
+      .then((c) => {
+        if (annule) return;
+        setConfig(c);
+        if (!c.companySignupEnabled && c.registrationEnabled) setMode('join');
+      })
+      .catch(() => {
+        if (!annule) setError('Connexion au serveur impossible. Vérifiez que le backend est démarré.');
+      });
+    return () => {
+      annule = true;
+    };
+  }, []);
+  const ferme = !!config && !config.companySignupEnabled && !config.registrationEnabled;
+
+  const gererErreur = (err: unknown) => {
+    setError(err instanceof ApiError ? err.message : 'Une erreur est survenue.');
+  };
 
   if (isLoading) {
     return (
@@ -63,12 +91,43 @@ export function RegisterPage() {
       setError('Le mot de passe doit contenir au moins 8 caractères.');
       return;
     }
+    if (mode === 'create' && !company.trim()) {
+      setError("Indiquez le nom de l'entreprise.");
+      return;
+    }
+    if (mode === 'join' && !organization.trim()) {
+      setError("Indiquez l'organisation à rejoindre.");
+      return;
+    }
     setIsSubmitting(true);
+    let identifiants = {
+      email: email.trim(),
+      password,
+      organization: organization.trim() || undefined,
+    };
+    let inscrit = false;
     try {
-      await new Promise((r) => setTimeout(r, 800));
-      navigate(ROUTES.LOGIN, { replace: true });
+      if (mode === 'create') {
+        const cree = await authService.registerCompany({
+          company: company.trim(),
+          name: name.trim(),
+          email: email.trim(),
+          password,
+        });
+        identifiants = { ...identifiants, organization: cree.organization };
+      } else {
+        await authService.register({ name: name.trim(), ...identifiants });
+      }
+      inscrit = true;
+      // Compte créé : connexion directe avec les mêmes identifiants.
+      await login(identifiants);
+      navigate(ROUTES.DASHBOARD, { replace: true });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Une erreur est survenue.');
+      if (inscrit) {
+        navigate(ROUTES.LOGIN, { replace: true });
+      } else {
+        gererErreur(err);
+      }
     } finally {
       setIsSubmitting(false);
       setPassword('');
@@ -79,28 +138,27 @@ export function RegisterPage() {
     <div className="relative flex min-h-screen bg-[#0a0a1a]">
       <div className="relative hidden flex-1 lg:block">
         <img src={arriere} alt="" className="absolute inset-0 h-full w-full object-cover" aria-hidden="true" />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-transparent" aria-hidden="true" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent" aria-hidden="true" />
 
         <div className="relative z-10 flex h-full flex-col justify-between p-10">
           <div className="flex items-center gap-10">
-            <BrandLogo size="md" />
+            <BrandLogo />
             <div className="hidden items-center gap-2 text-sm text-white/70 xl:flex">
               <span>Planifier</span>
               <span className="text-white/30">·</span>
               <span>Collaborer</span>
               <span className="text-white/30">·</span>
-              <span>Piloter</span>
+              <span>Réussir</span>
             </div>
           </div>
 
           <div className="max-w-xl">
             <h1 className="text-5xl font-bold leading-[1.1] tracking-tight text-white xl:text-6xl">
               Lancez votre espace<br />
-              <span className="bg-gradient-to-r from-indigo-300 to-sky-300 bg-clip-text text-transparent">entreprise</span> en quelques minutes.
+              <span className="bg-gradient-to-r from-indigo-400 to-blue-400 bg-clip-text text-transparent">entreprise</span>.
             </h1>
             <p className="mt-5 max-w-md text-base leading-relaxed text-white/70">
-              Créez votre organisation, invitez vos équipes et pilotez tous vos projets
-              depuis une plateforme unique.
+              Créez votre organisation, invitez vos équipes et pilotez tous vos projets.
             </p>
 
             <div className="mt-10 flex flex-wrap gap-8">
@@ -111,7 +169,7 @@ export function RegisterPage() {
                   </svg>
                 }
                 title="Essai"
-                subtitle="14 jours offerts"
+                subtitle="gratuit"
               />
               <FeatureChip
                 icon={
@@ -122,8 +180,8 @@ export function RegisterPage() {
                     <path d="M22 21v-1a4 4 0 0 0-3-3.87" />
                   </svg>
                 }
-                title="Équipes"
-                subtitle="illimitées"
+                title="Une équipe"
+                subtitle="soudée"
               />
               <FeatureChip
                 icon={
@@ -131,19 +189,19 @@ export function RegisterPage() {
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                   </svg>
                 }
-                title="Données"
-                subtitle="sécurisées"
+                title="Accès"
+                subtitle="par rôle"
               />
             </div>
           </div>
 
           <div className="text-xs text-white/50">
-            © {new Date().getFullYear()} {APP_NAME} — Tous droits réservés.
+            © {new Date().getFullYear()} {APP_NAME}
           </div>
         </div>
       </div>
 
-      <div className="flex w-full items-start justify-center overflow-y-auto bg-[#f5f5fa] p-6 py-10 lg:w-[600px] lg:items-center lg:p-10 dark:bg-slate-950">
+      <div className="flex w-full items-center justify-center bg-[#f5f5fa] p-6 lg:w-[560px] lg:p-12 dark:bg-slate-950">
         <div className="relative w-full max-w-md">
           <div className="absolute -left-3 top-0 h-16 w-1.5 rounded-full bg-gradient-to-b from-indigo-500 to-purple-500" />
 
@@ -152,16 +210,17 @@ export function RegisterPage() {
               <ThemeToggle />
             </div>
 
-            <BrandLogo variant="onLight" size="sm" className="mb-6 lg:hidden" />
-
-            <div className="mb-6 hidden h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-blue-600 shadow-lg shadow-indigo-500/30 lg:flex">
-              <Building2 className="h-6 w-6 text-white" />
+            <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 shadow-lg shadow-indigo-500/30">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </svg>
             </div>
 
-            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">Créer mon organisation</h2>
-            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-              Commencez gratuitement, aucune carte bancaire requise.
-            </p>
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">Créer un compte</h2>
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Commencez gratuitement, aucune carte requise.</p>
 
             {error && (
               <Alert variant="danger" className="mt-4">
@@ -169,21 +228,35 @@ export function RegisterPage() {
               </Alert>
             )}
 
+            {ferme && (
+              <Alert variant="warning" className="mt-4">
+                L'inscription est fermée. Demandez un accès à l'administrateur de votre organisation.
+              </Alert>
+            )}
+
+            {config?.companySignupEnabled && config.registrationEnabled && (
+              <div className="mt-5 grid grid-cols-2 gap-2" role="group" aria-label="Type d'inscription">
+                {(['create', 'join'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={mode === m}
+                    onClick={() => setMode(m)}
+                    className={
+                      mode === m
+                        ? 'rounded-lg border border-indigo-500 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
+                        : 'rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-400'
+                    }
+                  >
+                    {m === 'create' ? 'Créer mon entreprise' : 'Rejoindre une équipe'}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <form onSubmit={onSubmit} className="mt-6 space-y-5" noValidate>
               <Input
-                label="Nom de l'entreprise"
-                name="company"
-                type="text"
-                autoComplete="organization"
-                placeholder="Ex : Acme Digital"
-                leftIcon={<Building2 className="h-4 w-4" />}
-                value={company}
-                onChange={(e) => setCompany(e.target.value)}
-                required
-              />
-
-              <Input
-                label="Nom complet de l'administrateur"
+                label="Nom complet"
                 name="name"
                 type="text"
                 autoComplete="name"
@@ -195,11 +268,11 @@ export function RegisterPage() {
               />
 
               <Input
-                label="Email professionnel"
+                label="Email"
                 name="email"
                 type="email"
                 autoComplete="email"
-                placeholder="vous@entreprise.com"
+                placeholder="vous@email.com"
                 leftIcon={<Mail className="h-4 w-4" />}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -218,15 +291,43 @@ export function RegisterPage() {
                 required
               />
 
+              {mode === 'create' ? (
+                <Input
+                  label="Entreprise"
+                  name="company"
+                  autoComplete="organization"
+                  placeholder="ex. Nova Industries"
+                  leftIcon={<Building2 className="h-4 w-4" />}
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                  required
+                />
+              ) : (
+                <>
+                  <Input
+                    label="Organisation"
+                    name="organization"
+                    placeholder="ex. demo-corp"
+                    leftIcon={<Building2 className="h-4 w-4" />}
+                    value={organization}
+                    onChange={(e) => setOrganization(e.target.value)}
+                    required
+                  />
+                  <p className="-mt-3 text-xs text-slate-500 dark:text-slate-400">
+                    Identifiant de l'organisation que vous rejoignez (communiqué par votre équipe).
+                  </p>
+                </>
+              )}
+
               <Checkbox
-                label="J'accepte les conditions d'utilisation et la politique de confidentialité"
+                label="J'accepte les conditions d'utilisation"
                 checked={acceptTerms}
                 onChange={(e) => setAcceptTerms(e.target.checked)}
               />
 
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || ferme}
                 className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-blue-600 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:from-indigo-600 hover:to-blue-700 disabled:opacity-60"
               >
                 {isSubmitting ? (
@@ -234,19 +335,11 @@ export function RegisterPage() {
                 ) : (
                   <>
                     <ArrowRight className="h-4 w-4" />
-                    Créer mon organisation
+                    Créer mon compte
                   </>
                 )}
               </button>
             </form>
-
-            <div className="mt-6 flex items-start gap-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                Votre espace inclut 14 jours d'essai, un administrateur et l'invitation
-                de vos premiers collaborateurs.
-              </span>
-            </div>
 
             <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
               Déjà un compte ?{' '}
@@ -257,7 +350,7 @@ export function RegisterPage() {
 
             <div className="mt-5 flex items-start justify-center gap-2 text-center text-xs text-slate-400">
               <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>Vos données sont chiffrées et hébergées de manière sécurisée.</span>
+              <span>Chaque organisation n'accède qu'à ses propres données.</span>
             </div>
           </div>
         </div>

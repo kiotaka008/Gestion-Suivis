@@ -12,7 +12,6 @@ import com.gestionsuivis.backend.security.CookieAuthentification;
 import com.gestionsuivis.backend.security.JwtService;
 import com.gestionsuivis.backend.security.LimiteurConnexion;
 import com.gestionsuivis.backend.security.SecurityConfig;
-import com.gestionsuivis.backend.security.VerificateurGoogle;
 import com.gestionsuivis.backend.service.ActiviteService;
 import com.gestionsuivis.backend.service.AuthService;
 import com.gestionsuivis.backend.service.HistoriqueService;
@@ -66,7 +65,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(controllers = {AuthController.class, ProjetController.class, ActiviteController.class,
         UtilisateurController.class})
-@Import({SecurityConfig.class, JwtService.class, VerificateurGoogle.class, LimiteurConnexion.class,
+@Import({SecurityConfig.class, JwtService.class, LimiteurConnexion.class,
         ControleursHttpTest.Configuration.class})
 class ControleursHttpTest {
 

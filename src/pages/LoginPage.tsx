@@ -1,38 +1,22 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate, Link } from 'react-router-dom';
-import {
-  Mail,
-  Lock,
-  ArrowRight,
-  Shield,
-  Building2,
-  UserRound,
-  Crown,
-  Sparkles,
-} from 'lucide-react';
+import { Navigate, useLocation, Link } from 'react-router-dom';
+import { Mail, Lock, ArrowRight, Shield, Building2 } from 'lucide-react';
 import { Input } from '../components/ui/Input';
 import { Checkbox } from '../components/ui/Checkbox';
 import { Alert } from '../components/ui/Alert';
 import { Spinner } from '../components/ui/Spinner';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
-import { BrandLogo } from '../components/brand/BrandLogo';
 import { useAuth } from '../hooks/useAuth';
 import { ROUTES } from '../constants/routes';
-import { APP_NAME } from '../constants/brand';
 import { ApiError } from '../services/ApiError';
-import { demoAccounts } from '../mocks/demoAccounts';
+import { BrandLogo } from '../components/brand/BrandLogo';
+import { APP_NAME } from '../constants/brand';
 import { getHomeRoute } from '../utils/permissions';
 import arriere from '../assets/arriere.png';
 
 interface LocationState {
   from?: { pathname: string };
 }
-
-const DEMO_ICONS = {
-  super_admin: Crown,
-  admin: Building2,
-  member: UserRound,
-} as const;
 
 function FeatureChip({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) {
   return (
@@ -49,17 +33,24 @@ function FeatureChip({ icon, title, subtitle }: { icon: React.ReactNode; title: 
 }
 
 export function LoginPage() {
-  const { login, loginAsDemo, isAuthenticated, isLoading, user } = useAuth();
-  const navigate = useNavigate();
+  const { login, isAuthenticated, isLoading, user } = useAuth();
   const location = useLocation();
   const state = location.state as LocationState | null;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [remember, setRemember] = useState(true);
+  const [remember, setRemember] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [demoLoading, setDemoLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Affiché seulement si l'email existe dans plusieurs organisations (réponse 422 sur « organization »).
+  const [organization, setOrganization] = useState('');
+  const [needsOrganization, setNeedsOrganization] = useState(false);
+  const gererErreur = (err: unknown) => {
+    if (err instanceof ApiError && err.validation?.some((v) => v.field === 'organization')) {
+      setNeedsOrganization(true);
+    }
+    setError(err instanceof ApiError ? err.message : 'Une erreur est survenue.');
+  };
 
   if (isLoading) {
     return (
@@ -78,26 +69,13 @@ export function LoginPage() {
     setError(null);
     setIsSubmitting(true);
     try {
-      const loggedUser = await login({ email: email.trim(), password, remember });
-      navigate(getHomeRoute(loggedUser.role), { replace: true });
+      await login({ email: email.trim(), password, organization: organization.trim() || undefined, remember });
+      // La redirection suit la mise à jour de l'utilisateur (voir isAuthenticated ci-dessus).
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Une erreur est survenue.');
+      gererErreur(err);
+      setPassword('');
     } finally {
       setIsSubmitting(false);
-      setPassword('');
-    }
-  };
-
-  const onDemoLogin = async (demoEmail: string) => {
-    setError(null);
-    setDemoLoading(demoEmail);
-    try {
-      const loggedUser = await loginAsDemo(demoEmail);
-      navigate(getHomeRoute(loggedUser.role), { replace: true });
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Connexion de démonstration impossible.');
-    } finally {
-      setDemoLoading(null);
     }
   };
 
@@ -106,32 +84,27 @@ export function LoginPage() {
       {/* COLONNE GAUCHE */}
       <div className="relative hidden flex-1 lg:block">
         <img src={arriere} alt="" className="absolute inset-0 h-full w-full object-cover" aria-hidden="true" />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-transparent" aria-hidden="true" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent" aria-hidden="true" />
 
         <div className="relative z-10 flex h-full flex-col justify-between p-10">
           <div className="flex items-center gap-10">
-            <BrandLogo size="md" />
+            <BrandLogo />
             <div className="hidden items-center gap-2 text-sm text-white/70 xl:flex">
               <span>Planifier</span>
               <span className="text-white/30">·</span>
               <span>Collaborer</span>
               <span className="text-white/30">·</span>
-              <span>Piloter</span>
+              <span>Réussir</span>
             </div>
           </div>
 
           <div className="max-w-xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-white/80 backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5" />
-              Plateforme SaaS multi-organisations
-            </span>
-            <h1 className="mt-5 text-5xl font-bold leading-[1.1] tracking-tight text-white xl:text-6xl">
+            <h1 className="text-5xl font-bold leading-[1.1] tracking-tight text-white xl:text-6xl">
               Une meilleure façon<br />
-              de gérer <span className="bg-gradient-to-r from-indigo-300 to-sky-300 bg-clip-text text-transparent">vos projets</span>.
+              de gérer <span className="bg-gradient-to-r from-indigo-400 to-blue-400 bg-clip-text text-transparent">vos projets</span>.
             </h1>
             <p className="mt-5 max-w-md text-base leading-relaxed text-white/70">
-              Centralisez vos projets, vos activités et vos équipes dans un espace
-              sécurisé, pensé pour les organisations qui grandissent.
+              Centralisez vos projets, vos activités et vos équipes dans une seule plateforme.
             </p>
 
             <div className="mt-10 flex flex-wrap gap-8">
@@ -154,7 +127,7 @@ export function LoginPage() {
                   </svg>
                 }
                 title="Une équipe"
-                subtitle="alignée"
+                subtitle="soudée"
               />
               <FeatureChip
                 icon={
@@ -162,20 +135,20 @@ export function LoginPage() {
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                   </svg>
                 }
-                title="Des données"
-                subtitle="protégées"
+                title="Des projets"
+                subtitle="réussis"
               />
             </div>
           </div>
 
           <div className="text-xs text-white/50">
-            © {new Date().getFullYear()} {APP_NAME} — Tous droits réservés.
+            © {new Date().getFullYear()} {APP_NAME}
           </div>
         </div>
       </div>
 
       {/* COLONNE DROITE */}
-      <div className="flex w-full items-start justify-center overflow-y-auto bg-[#f5f5fa] p-6 py-10 lg:w-[600px] lg:items-center lg:p-10 dark:bg-slate-950">
+      <div className="flex w-full items-center justify-center bg-[#f5f5fa] p-6 lg:w-[560px] lg:p-12 dark:bg-slate-950">
         <div className="relative w-full max-w-md">
           <div className="absolute -left-3 top-0 h-16 w-1.5 rounded-full bg-gradient-to-b from-indigo-500 to-purple-500" />
 
@@ -184,16 +157,17 @@ export function LoginPage() {
               <ThemeToggle />
             </div>
 
-            <BrandLogo variant="onLight" size="sm" className="mb-6 lg:hidden" />
-
-            <div className="mb-6 hidden h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-blue-600 shadow-lg shadow-indigo-500/30 lg:flex">
-              <Shield className="h-6 w-6 text-white" />
+            <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 shadow-lg shadow-indigo-500/30">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </svg>
             </div>
 
             <h2 className="text-3xl font-bold text-slate-900 dark:text-white">Connexion</h2>
-            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-              Accédez à votre espace de travail {APP_NAME}.
-            </p>
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Accédez à votre espace de travail.</p>
 
             {error && (
               <Alert variant="danger" className="mt-4">
@@ -203,11 +177,11 @@ export function LoginPage() {
 
             <form onSubmit={onSubmit} className="mt-6 space-y-5" noValidate>
               <Input
-                label="Email professionnel"
+                label="Email"
                 name="email"
                 type="email"
                 autoComplete="email"
-                placeholder="vous@entreprise.com"
+                placeholder="vous@email.com"
                 leftIcon={<Mail className="h-4 w-4" />}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -226,16 +200,30 @@ export function LoginPage() {
                 required
               />
 
+              {needsOrganization && (
+                <Input
+                  label="Organisation"
+                  name="organization"
+                  placeholder="ex. demo-corp"
+                  leftIcon={<Building2 className="h-4 w-4" />}
+                  value={organization}
+                  onChange={(e) => setOrganization(e.target.value)}
+                  required
+                />
+              )}
+              {needsOrganization && (
+                <p className="-mt-3 text-xs text-slate-500 dark:text-slate-400">
+                  Ce compte existe dans plusieurs organisations : indiquez l'identifiant de la vôtre.
+                </p>
+              )}
+
               <div className="flex items-center justify-between">
                 <Checkbox
                   label="Se souvenir de moi"
                   checked={remember}
                   onChange={(e) => setRemember(e.target.checked)}
                 />
-                <Link
-                  to={ROUTES.FORGOT_PASSWORD}
-                  className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-                >
+                <Link to={ROUTES.FORGOT_PASSWORD} className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
                   Mot de passe oublié ?
                 </Link>
               </div>
@@ -256,53 +244,10 @@ export function LoginPage() {
               </button>
             </form>
 
-            <div className="mt-7 rounded-xl border border-dashed border-slate-200 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/40">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Accès de démonstration
-                </p>
-                <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
-                  Sans backend
-                </span>
-              </div>
-
-              <div className="mt-3 space-y-2">
-                {demoAccounts.map((account) => {
-                  const Icon = DEMO_ICONS[account.role as keyof typeof DEMO_ICONS] ?? UserRound;
-                  return (
-                    <button
-                      key={account.id}
-                      type="button"
-                      onClick={() => void onDemoLogin(account.email)}
-                      disabled={demoLoading !== null || isSubmitting}
-                      className="flex w-full items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-indigo-300 hover:bg-indigo-50/50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10"
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
-                        {demoLoading === account.email ? (
-                          <Spinner size="sm" />
-                        ) : (
-                          <Icon className="h-4 w-4" />
-                        )}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold text-slate-800 dark:text-slate-100">
-                          {account.label}
-                        </span>
-                        <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
-                          {account.description}
-                        </span>
-                      </span>
-                      <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
               Pas encore de compte ?{' '}
               <Link to={ROUTES.REGISTER} className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
-                Créer mon organisation
+                Créer un compte
               </Link>
             </p>
 

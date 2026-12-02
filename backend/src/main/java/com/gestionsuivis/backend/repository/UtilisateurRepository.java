@@ -23,6 +23,10 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, UUID>,
 
     long countByRoleAndActifTrue(Role role);
 
+    long countByActifTrue();
+
+    Optional<Utilisateur> findFirstByRoleOrderByDateCreationAsc(Role role);
+
     /**
      * Enregistre la date de dernière connexion d'un compte encore actif, par une mise à jour
      * ciblée de {@code last_login_at} : aucune autre colonne de {@code users} n'est réécrite, ce

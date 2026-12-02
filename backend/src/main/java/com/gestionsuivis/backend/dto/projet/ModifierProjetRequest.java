@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -31,5 +32,18 @@ public record ModifierProjetRequest(
         LocalDate startDate,
         LocalDate dueDate,
         UUID ownerId,
-        List<UUID> memberIds) {
+        List<UUID> memberIds,
+
+        /** Champs à vider : {@code dueDate}, {@code startDate}, {@code description}. */
+        Set<@Pattern(regexp = "dueDate|startDate|description", message = "Champ non effaçable.") String> clearFields) {
+
+    public ModifierProjetRequest(String name, String description, StatutProjet status, Priorite priority,
+                                 LocalDate startDate, LocalDate dueDate, UUID ownerId, List<UUID> memberIds) {
+        this(name, description, status, priority, startDate, dueDate, ownerId, memberIds, null);
+    }
+
+    public boolean efface(String champ) {
+        return clearFields != null && clearFields.contains(champ);
+    }
+
 }

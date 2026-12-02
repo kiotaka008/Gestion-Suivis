@@ -10,6 +10,7 @@ import com.gestionsuivis.backend.exception.RessourceIntrouvableException;
 import com.gestionsuivis.backend.mapper.NotificationMapper;
 import com.gestionsuivis.backend.repository.NotificationRepository;
 import com.gestionsuivis.backend.security.UtilisateurCourant;
+import com.gestionsuivis.backend.service.compte.PreferencesService;
 import com.gestionsuivis.backend.security.UtilisateurConnecte;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -43,7 +44,8 @@ public class NotificationService {
     public void notifier(Utilisateur destinataire, UUID auteurId, TypeNotification type, String titre,
                          String message) {
         if (destinataire == null || !destinataire.isActif()
-                || (auteurId != null && auteurId.equals(destinataire.getId()))) {
+                || (auteurId != null && auteurId.equals(destinataire.getId()))
+                || !PreferencesService.accepte(destinataire, type)) {
             return;
         }
         Notification notification = new Notification();

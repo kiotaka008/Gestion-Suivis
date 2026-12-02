@@ -4,23 +4,73 @@ import type { User } from '../types/models';
 export interface LoginPayload {
   email: string;
   password: string;
-  /** Conserver la session après fermeture du navigateur. */
+  /** Slug de l'organisation, requis seulement si l'email existe dans plusieurs organisations. */
+  organization?: string;
+  /** « Se souvenir de moi » : session de 14 jours. */
   remember?: boolean;
+}
+
+export interface AuthConfig {
+  registrationEnabled: boolean;
+  companySignupEnabled: boolean;
+  passwordResetEnabled: boolean;
+}
+
+export interface RegisterCompanyPayload {
+  company: string;
+  name: string;
+  email: string;
+  password: string;
 }
 
 export interface LoginResponse {
   user: User;
 }
 
+export interface RegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+  organization?: string;
+}
+
 export const authService = {
   async login(payload: LoginPayload): Promise<LoginResponse> {
-    const { email, password } = payload;
-    const { data } = await api.post<LoginResponse>('/auth/login', { email, password });
+    const { data } = await api.post<LoginResponse>('/auth/login', payload);
     return data;
   },
 
   async logout(): Promise<void> {
     await api.post('/auth/logout');
+  },
+
+  async register(payload: RegisterPayload): Promise<User> {
+    const { data } = await api.post<User>('/auth/register', payload);
+    return data;
+  },
+
+  /** Ce que les écrans publics peuvent proposer. */
+  async config(): Promise<AuthConfig> {
+    const { data } = await api.get<AuthConfig>('/auth/config');
+    return data;
+  },
+
+  /** Crée une organisation et son administrateur ; renvoie l'identifiant de l'organisation. */
+  async registerCompany(payload: RegisterCompanyPayload): Promise<{ organization: string; organizationName: string }> {
+    const { data } = await api.post<{ organization: string; organizationName: string }>('/auth/register-company', payload);
+    return data;
+  },
+
+  async forgotPassword(email: string): Promise<void> {
+    await api.post('/auth/forgot-password', { email });
+  },
+
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    await api.post('/auth/reset-password', { token, newPassword });
+  },
+
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await api.post('/auth/change-password', { currentPassword, newPassword });
   },
 
   async me(): Promise<User> {

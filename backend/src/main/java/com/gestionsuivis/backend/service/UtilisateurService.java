@@ -5,6 +5,7 @@ import com.gestionsuivis.backend.dto.utilisateur.CreerUtilisateurRequest;
 import com.gestionsuivis.backend.dto.utilisateur.ModifierProfilRequest;
 import com.gestionsuivis.backend.dto.utilisateur.ModifierUtilisateurRequest;
 import com.gestionsuivis.backend.dto.utilisateur.UtilisateurResponse;
+import com.gestionsuivis.backend.entity.Organisation;
 import com.gestionsuivis.backend.entity.Role;
 import com.gestionsuivis.backend.entity.Utilisateur;
 import com.gestionsuivis.backend.exception.AccesInterditException;
@@ -79,9 +80,13 @@ public class UtilisateurService {
     public UtilisateurResponse creer(CreerUtilisateurRequest requete) {
         UtilisateurConnecte u = utilisateurCourant.obtenir();
         controle.verifierAdmin(u);
+        refuserRoleEditeur(requete.role());
         String email = AuthService.normaliser(requete.email());
         if (utilisateurs.existsByEmailIgnoreCase(email)) {
             throw new ConflitMetierException("Cet email est déjà utilisé.");
+        }
+        if (requete.isActive() == null || requete.isActive()) {
+            verifierSieges(u);
         }
         Utilisateur utilisateur = new Utilisateur();
         utilisateur.setNom(requete.name().trim());
@@ -138,7 +143,11 @@ public class UtilisateurService {
     public void activer(UUID id) {
         UtilisateurConnecte u = utilisateurCourant.obtenir();
         controle.verifierAdmin(u);
-        charger(id).setActif(true);
+        Utilisateur utilisateur = charger(id);
+        if (!utilisateur.isActif()) {
+            verifierSieges(u);
+        }
+        utilisateur.setActif(true);
         audit.journaliser(u.id(), "activated", AuditService.UTILISATEUR, id);
     }
 
@@ -247,6 +256,7 @@ public class UtilisateurService {
     }
 
     private void changerRole(Utilisateur utilisateur, Role nouveauRole) {
+        refuserRoleEditeur(nouveauRole);
         if (utilisateur.getRole() == Role.ADMIN && utilisateur.isActif() && dernierAdministrateurActif()) {
             throw new ConflitMetierException("Impossible de retirer le rôle du dernier administrateur actif.");
         }
@@ -255,6 +265,26 @@ public class UtilisateurService {
 
     private boolean dernierAdministrateurActif() {
         return utilisateurs.countByRoleAndActifTrue(Role.ADMIN) <= 1;
+    }
+
+    /** Le rôle de l'équipe éditeur ne peut pas être donné depuis une organisation cliente. */
+    private static void refuserRoleEditeur(Role role) {
+        if (role == Role.SUPER_ADMIN) {
+            throw new AccesInterditException("Ce rôle est réservé à l'équipe éditeur.");
+        }
+    }
+
+    /** Verrouille l'organisation : deux créations simultanées ne dépassent pas le nombre de sièges. */
+    private void verifierSieges(UtilisateurConnecte u) {
+        organisations.verrouiller(u.organisationId())
+                .ifPresent(o -> verifierSieges(o, utilisateurs.countByActifTrue()));
+    }
+
+    static void verifierSieges(Organisation organisation, long actifs) {
+        if (actifs >= organisation.getSieges()) {
+            throw new ConflitMetierException("Tous les sièges de l'abonnement sont utilisés ("
+                    + organisation.getSieges() + "). Désactivez un compte ou changez de plan.");
+        }
     }
 
     private static String vide(String texte) {
