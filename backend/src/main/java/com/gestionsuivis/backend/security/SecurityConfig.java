@@ -37,21 +37,6 @@ import javax.crypto.spec.SecretKeySpec;
 import java.time.Clock;
 import java.util.List;
 
-/**
- * Configuration Spring Security.
- * <ul>
- *   <li>sans session serveur : JWT HS256 dans un cookie HttpOnly (ou en-tête Bearer) ;</li>
- *   <li>CSRF pour application monopage : cookie {@code XSRF-TOKEN} + en-tête
- *       {@code X-XSRF-TOKEN} (noms par défaut d'Axios), exigé pour toute requête
- *       modifiante authentifiée par cookie. Non exigé sur la connexion, la déconnexion
- *       (qui ne fait qu'effacer le cookie : un frontend sur un autre port ne transmet pas
- *       toujours l'en-tête), l'inscription et les requêtes portant un en-tête
- *       {@code Authorization: Bearer} (Postman, curl) ;</li>
- *   <li>CORS avec cookies pour {@code http://localhost:5173} et {@code http://localhost:3000} ;</li>
- *   <li>401 / 403 au format JSON commun ;</li>
- *   <li>autorisations fines vérifiées dans les services ({@code ControleAcces}).</li>
- * </ul>
- */
 @Slf4j
 @Configuration
 @EnableMethodSecurity
@@ -66,7 +51,6 @@ public class SecurityConfig {
 
     @Bean
     public Clock horloge() {
-        // Fuseau du serveur : les échéances (LocalDate) sont évaluées à la date locale.
         return Clock.systemDefaultZone();
     }
 
@@ -116,18 +100,12 @@ public class SecurityConfig {
             return service != null && service.estRevoque(jeton);
         });
 
-        // Le « resource server » ne lit que l'en-tête Authorization (DefaultBearerTokenResolver) :
-        // il dispense alors de CSRF les seules requêtes Bearer. Le cookie est lu par CookieJwtFilter,
-        // placé après le filtre CSRF, pour que le navigateur reste protégé.
         http
                 .cors(cors -> { })
-                // Sans session serveur, chaque requête authentifiée par cookie serait vue comme une
-                // nouvelle connexion et renouvellerait le jeton CSRF : des requêtes parallèles du
-                // frontend seraient alors refusées. Le jeton reste donc stable pendant la session.
                 .csrf(csrf -> csrf.spa()
                         .ignoringRequestMatchers("/api/auth/login", "/api/auth/logout", "/api/auth/register",
                                 "/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/register-company",
-                                "/api/ai/analyze-document") // <-- AJOUT ICI
+                                "/api/ai/analyze-document", "/api/ai/analyze-image") // <-- AJOUT
                         .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy()))
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
                 .addFilterBefore(new CookieJwtFilter(jwtDecoder, convertisseur), BearerTokenAuthenticationFilter.class)

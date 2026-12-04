@@ -9,9 +9,10 @@ export interface AIChatProps {
   isLoading: boolean;
   onSend: (message: string) => void;
   onDocumentUpload: (file: File, prompt?: string) => Promise<void>;
+  onImageUpload: (file: File, prompt?: string) => Promise<void>; // Nouvelle prop
 }
 
-export function AIChat({ messages, isLoading, onSend, onDocumentUpload }: AIChatProps) {
+export function AIChat({ messages, isLoading, onSend, onDocumentUpload, onImageUpload }: AIChatProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -32,7 +33,8 @@ export function AIChat({ messages, isLoading, onSend, onDocumentUpload }: AIChat
         <AIInput 
           onSend={onSend} 
           disabled={isLoading} 
-          onFileUpload={onDocumentUpload} 
+          onFileUpload={onDocumentUpload}
+          onImageUpload={onImageUpload} // <-- Ajout
         />
         <p className="mt-2 text-center text-xs text-muted-foreground">
           L'IA peut faire des erreurs. Vérifiez les informations importantes.

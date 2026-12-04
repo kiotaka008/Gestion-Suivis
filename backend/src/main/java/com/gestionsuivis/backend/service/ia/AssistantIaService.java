@@ -276,6 +276,12 @@ public class AssistantIaService {
         return client.analyserDocument(file, prompt);
     }
 
+    // ---------------------------------------------------------------- analyse d'image (NOUVELLE MÉTHODE)
+
+    public String analyserImage(MultipartFile file, String prompt) throws IOException {
+        return client.analyserImage(file, prompt);
+    }
+
     // ---------------------------------------------------------------- utilitaires
 
     private ConversationIa chargerSienne(UtilisateurConnecte u, UUID conversationId) {

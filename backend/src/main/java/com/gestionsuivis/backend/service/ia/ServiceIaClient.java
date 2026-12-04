@@ -44,6 +44,7 @@ public class ServiceIaClient {
     public static final String CHEMIN_ANALYSE_RISQUES = "/api/ai/analyze-risks";
     public static final String CHEMIN_RAPPORT = "/api/ai/generate-report";
     public static final String CHEMIN_ANALYSE_DOCUMENT = "/api/ai/analyze-document";
+    public static final String CHEMIN_ANALYSE_IMAGE = "/api/ai/analyze-image"; // <-- AJOUT
 
     public static final int NOMBRE_MAX_MESSAGES = 50;
     public static final int LONGUEUR_MAX_CONTENU = 32_000;
@@ -200,6 +201,49 @@ public class ServiceIaClient {
         } catch (RestClientException e) {
             log.error("Appel IA POST {} : réponse illisible après {} ms ({})",
                     CHEMIN_ANALYSE_DOCUMENT, dureeMs(debut), e.getClass().getSimpleName());
+            throw new ServiceIaException(TypeErreurServiceIa.REPONSE_INVALIDE, e);
+        }
+    }
+
+    // ---------------------------------------------------------------- analyse d'image (NOUVELLE MÉTHODE)
+
+    public String analyserImage(MultipartFile file, String prompt) throws IOException {
+        verifierConfigure(CHEMIN_ANALYSE_IMAGE);
+        
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        body.add("file", new ByteArrayResource(file.getBytes()) {
+            @Override
+            public String getFilename() {
+                return file.getOriginalFilename();
+            }
+        });
+        if (prompt != null && !prompt.isBlank()) {
+            body.add("prompt", prompt);
+        }
+
+        long debut = System.nanoTime();
+        try {
+            String reponse = clientChat.post()
+                    .uri(CHEMIN_ANALYSE_IMAGE)
+                    .contentType(MediaType.MULTIPART_FORM_DATA)
+                    .body(body)
+                    .retrieve()
+                    .onStatus(HttpStatusCode::isError,
+                            (requeteHttp, reponseHttp) -> {
+                                throw traduireErreur(CHEMIN_ANALYSE_IMAGE, reponseHttp, dureeMs(debut));
+                            })
+                    .body(String.class);
+            log.info("Appel IA POST {} réussi en {} ms", CHEMIN_ANALYSE_IMAGE, dureeMs(debut));
+            return reponse;
+        } catch (ServiceIaException e) {
+            throw e;
+        } catch (ResourceAccessException e) {
+            log.warn("Appel IA POST {} : service injoignable après {} ms ({})",
+                    CHEMIN_ANALYSE_IMAGE, dureeMs(debut), motifReseau(e));
+            throw new ServiceIaException(TypeErreurServiceIa.INDISPONIBLE, e);
+        } catch (RestClientException e) {
+            log.error("Appel IA POST {} : réponse illisible après {} ms ({})",
+                    CHEMIN_ANALYSE_IMAGE, dureeMs(debut), e.getClass().getSimpleName());
             throw new ServiceIaException(TypeErreurServiceIa.REPONSE_INVALIDE, e);
         }
     }

@@ -64,7 +64,6 @@ export function AIAssistantPage() {
   const handleDocumentUpload = async (file: File, prompt?: string) => {
     setIsLoading(true);
     
-    // Message affiché : le prompt s'il y en a un, sinon le nom du fichier
     const displayContent = prompt ? prompt : `📄 Analyse du document : **${file.name}**`;
 
     const userMessage: AIMessageType = {
@@ -120,6 +119,65 @@ export function AIAssistantPage() {
     }
   };
 
+  // NOUVELLE FONCTION : Gère l'upload d'image
+  const handleImageUpload = async (file: File, prompt?: string) => {
+    setIsLoading(true);
+    
+    const displayContent = prompt ? prompt : `🖼️ Analyse de l'image : **${file.name}**`;
+
+    const userMessage: AIMessageType = {
+      id: `m-${Date.now()}-u`,
+      role: 'user',
+      content: displayContent,
+      createdAt: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, userMessage]);
+
+    const formData = new FormData();
+    formData.append('file', file);
+    if (prompt) {
+      formData.append('prompt', prompt);
+    }
+
+    try {
+      const response = await fetch('/api/ai/analyze-image', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) throw new Error(`Erreur HTTP: ${response.status}`);
+
+      const textData = await response.text();
+      let finalContent = textData;
+      try {
+        const jsonData = JSON.parse(textData);
+        finalContent = jsonData.analysis || jsonData.message || textData;
+      } catch (e) {
+        console.warn("La réponse n'est pas du JSON valide");
+      }
+      
+      const aiMessage: AIMessageType = {
+        id: `m-${Date.now()}-a`,
+        role: 'assistant',
+        content: finalContent,
+        createdAt: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, aiMessage]);
+
+    } catch (error) {
+      console.error("Erreur détaillée :", error);
+      const errorMessage: AIMessageType = {
+        id: `m-${Date.now()}-e`,
+        role: 'assistant',
+        content: "Désolé, une erreur est survenue lors de l'analyse de l'image. Veuillez réessayer.",
+        createdAt: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, errorMessage]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <Container className="py-6">
       <PageHeader
@@ -133,6 +191,7 @@ export function AIAssistantPage() {
           isLoading={isLoading} 
           onSend={handleSend} 
           onDocumentUpload={handleDocumentUpload}
+          onImageUpload={handleImageUpload} // <-- Ajout
         />
         <AIInsightsPanel onSelectQuestion={handleSend} />
       </div>

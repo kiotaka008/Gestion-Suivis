@@ -74,7 +74,7 @@ public class AssistantIaController {
     @PostMapping(value = "/analyze-document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> analyserDocument(
             @RequestParam("file") MultipartFile file,
-            @RequestParam(value = "prompt", required = false) String prompt // Nouveau paramètre
+            @RequestParam(value = "prompt", required = false) String prompt
     ) {
         try {
             String resultat = service.analyserDocument(file, prompt);
@@ -85,6 +85,28 @@ public class AssistantIaController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body("{\"error\": \"Erreur lors de la lecture du fichier.\"}");
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body("{\"error\": \"Erreur du service IA : " + e.getMessage() + "\"}");
+        }
+    }
+
+    // --- NOUVELLE ROUTE : ANALYSE D'IMAGE ---
+    @PostMapping(value = "/analyze-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> analyserImage(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "prompt", required = false) String prompt
+    ) {
+        try {
+            String resultat = service.analyserImage(file, prompt);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(resultat);
+        } catch (IOException e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body("{\"error\": \"Erreur lors de la lecture de l'image.\"}");
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .contentType(MediaType.APPLICATION_JSON)
