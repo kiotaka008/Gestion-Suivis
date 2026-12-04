@@ -1,6 +1,8 @@
 import json
-
-from fastapi import APIRouter, Depends
+import io
+import docx
+from pypdf import PdfReader
+from fastapi import APIRouter, Depends, File, UploadFile, HTTPException, Form
 
 from app.core.exceptions import LLMError
 from app.core.security import verify_internal_api_key
@@ -66,3 +68,64 @@ async def analyze_risks(request: AnalyzeRisksRequest) -> AnalyzeRisksResponse:
         usage=result["usage"],
         model=result["model"],
     )
+
+
+@router.post(
+    "/analyze-document",
+    summary="Analyser un document (PDF, DOCX, TXT)",
+    description="Extrait le texte d'un document et demande à l'IA d'en faire un résumé ou de répondre à une question.",
+)
+async def analyze_document(
+    file: UploadFile = File(...),
+    prompt: str = Form(None) # Nouveau paramètre optionnel
+):
+    """Endpoint pour uploader et analyser un document."""
+    try:
+        contents = await file.read()
+        text = ""
+
+        # Extraction du texte selon le format
+        if file.filename.endswith(".pdf"):
+            reader = PdfReader(io.BytesIO(contents))
+            for page in reader.pages:
+                text += (page.extract_text() or "") + "\n"
+        elif file.filename.endswith(".docx"):
+            doc = docx.Document(io.BytesIO(contents))
+            for para in doc.paragraphs:
+                text += para.text + "\n"
+        elif file.filename.endswith(".txt"):
+            text = contents.decode("utf-8")
+        else:
+            raise HTTPException(status_code=400, detail="Format non supporté. Utilisez PDF, DOCX ou TXT.")
+
+        if not text.strip():
+            raise HTTPException(status_code=400, detail="Impossible d'extraire du texte de ce document.")
+
+        # Tronquer si trop long pour le LLM (environ 15k caractères)
+        if len(text) > 15000:
+            text = text[:15000] + "\n\n[...Document tronqué...]"
+
+        # Choix de la consigne selon la présence d'un prompt utilisateur
+        if prompt and prompt.strip():
+            instruction = prompt.strip()
+        else:
+            instruction = "Fais un résumé clair et liste les points clés de ce document."
+
+        # Appel à l'IA
+        llm = get_llm_service()
+        result = await llm.complete(
+            system_prompt="Tu es un assistant spécialisé dans l'analyse de documents.",
+            messages=[
+                {"role": "user", "content": f"Voici le contenu du document :\n\n{text}\n\n---\n\nConsigne : {instruction}"}
+            ],
+        )
+
+        return {
+            "filename": file.filename,
+            "summary": result["content"],
+            "extract": text[:300] + "...",
+        }
+
+    except Exception as e:
+        logger.error(f"Erreur lors de l'analyse du document : {str(e)}")
+        raise HTTPException(status_code=500, detail="Erreur interne lors de l'analyse du document.")
