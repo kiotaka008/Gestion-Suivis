@@ -14,14 +14,18 @@ import com.gestionsuivis.backend.dto.ia.SanteServiceIa;
 import com.gestionsuivis.backend.exception.ServiceIaException;
 import com.gestionsuivis.backend.exception.TypeErreurServiceIa;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -31,26 +35,6 @@ import java.time.Duration;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-/**
- * Client du service IA FastAPI du projet. Spring Boot est le seul composant
- * autorisé à l'appeler ; fournisseur IA n'est jamais contacté directement.
- * <p>
- * Endpoints utilisés :
- * <ul>
- *   <li>{@code GET /health} : contrôle de disponibilité, sans exception ;</li>
- *   <li>{@code POST /api/ai/chat} : conversation ;</li>
- *   <li>{@code POST /api/ai/analyze-risks} : synthèse des risques d'un projet ;</li>
- *   <li>{@code POST /api/ai/generate-report} : rédaction d'un rapport.</li>
- * </ul>
- * Les routes {@code /api/ai/*} sont protégées par {@code X-Internal-API-Key}.
- * Règles appliquées :
- * <ul>
- *   <li>toute erreur est convertie en {@link ServiceIaException} au message générique ;</li>
- *   <li>le message ou le détail renvoyé par FastAPI n'est jamais réutilisé ;</li>
- *   <li>les logs ne contiennent jamais la clé interne ni le contenu des messages ;</li>
- *   <li>aucune nouvelle tentative automatique n'est faite sur le chat.</li>
- * </ul>
- */
 @Slf4j
 public class ServiceIaClient {
 
@@ -59,16 +43,14 @@ public class ServiceIaClient {
     public static final String CHEMIN_CHAT = "/api/ai/chat";
     public static final String CHEMIN_ANALYSE_RISQUES = "/api/ai/analyze-risks";
     public static final String CHEMIN_RAPPORT = "/api/ai/generate-report";
+    public static final String CHEMIN_ANALYSE_DOCUMENT = "/api/ai/analyze-document";
 
-    /** Limites de {@code ChatRequest} / {@code ChatMessage} dans {@code ai/app/models/schemas.py}. */
     public static final int NOMBRE_MAX_MESSAGES = 50;
     public static final int LONGUEUR_MAX_CONTENU = 32_000;
     public static final int LONGUEUR_MAX_IDENTIFIANT = 64;
     public static final double TEMPERATURE_MAX = 2.0;
-    /** Limites de {@code AnalyzeRisksRequest}. */
     public static final int LONGUEUR_MAX_NOM_PROJET = 200;
     public static final int LONGUEUR_MAX_DESCRIPTION_PROJET = 5000;
-    /** Valeurs de {@code RiskItem.level} et {@code GenerateReportRequest.report_type}. */
     public static final java.util.Set<String> NIVEAUX_RISQUE = java.util.Set.of("low", "medium", "high", "critical");
     public static final java.util.Set<String> TYPES_RAPPORT = java.util.Set.of("weekly", "monthly", "project", "productivity");
 
@@ -93,10 +75,6 @@ public class ServiceIaClient {
 
     // ---------------------------------------------------------------- santé
 
-    /**
-     * Interroge {@code GET /health}. Ne lève jamais d'exception : en cas de
-     * problème, le service est simplement signalé comme indisponible.
-     */
     public SanteServiceIa verifierSante() {
         if (!proprietes.estConfigure()) {
             return SanteServiceIa.nonConfigure();
@@ -128,13 +106,6 @@ public class ServiceIaClient {
 
     // ---------------------------------------------------------------- chat
 
-    /**
-     * Envoie une conversation à {@code POST /api/ai/chat} et renvoie la réponse
-     * de l'assistant. Un seul appel est effectué, sans nouvelle tentative.
-     *
-     * @throws ServiceIaException en cas de configuration absente, de requête
-     *                            invalide, d'erreur réseau ou d'erreur du service IA
-     */
     public ChatIaReponse envoyerChat(ChatIaRequete requete) {
         Objects.requireNonNull(requete, "requete");
         if (!proprietes.estConfigure()) {
@@ -153,11 +124,6 @@ public class ServiceIaClient {
 
     // ---------------------------------------------------------------- analyse de risques
 
-    /**
-     * Demande à {@code POST /api/ai/analyze-risks} une synthèse des risques d'un
-     * projet. Les données transmises doivent déjà être filtrées selon les droits
-     * de l'utilisateur. Un seul appel, sans nouvelle tentative.
-     */
     public AnalyseRisquesIaReponse analyserRisques(AnalyseRisquesIaRequete requete) {
         Objects.requireNonNull(requete, "requete");
         verifierConfigure(CHEMIN_ANALYSE_RISQUES);
@@ -179,10 +145,6 @@ public class ServiceIaClient {
 
     // ---------------------------------------------------------------- rapport
 
-    /**
-     * Demande à {@code POST /api/ai/generate-report} la rédaction d'un rapport à
-     * partir d'indicateurs déjà calculés par le backend. Un seul appel.
-     */
     public RapportIaReponse genererRapport(RapportIaRequete requete) {
         Objects.requireNonNull(requete, "requete");
         verifierConfigure(CHEMIN_RAPPORT);
@@ -197,6 +159,49 @@ public class ServiceIaClient {
         }
         log.info("Appel IA POST {} réussi en {} ms", CHEMIN_RAPPORT, dureeMs(debut));
         return reponse;
+    }
+
+    // ---------------------------------------------------------------- analyse de document
+
+    public String analyserDocument(MultipartFile file, String prompt) throws IOException {
+        verifierConfigure(CHEMIN_ANALYSE_DOCUMENT);
+        
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        body.add("file", new ByteArrayResource(file.getBytes()) {
+            @Override
+            public String getFilename() {
+                return file.getOriginalFilename();
+            }
+        });
+        if (prompt != null && !prompt.isBlank()) {
+            body.add("prompt", prompt);
+        }
+
+        long debut = System.nanoTime();
+        try {
+            String reponse = clientChat.post()
+                    .uri(CHEMIN_ANALYSE_DOCUMENT)
+                    .contentType(MediaType.MULTIPART_FORM_DATA)
+                    .body(body)
+                    .retrieve()
+                    .onStatus(HttpStatusCode::isError,
+                            (requeteHttp, reponseHttp) -> {
+                                throw traduireErreur(CHEMIN_ANALYSE_DOCUMENT, reponseHttp, dureeMs(debut));
+                            })
+                    .body(String.class);
+            log.info("Appel IA POST {} réussi en {} ms", CHEMIN_ANALYSE_DOCUMENT, dureeMs(debut));
+            return reponse;
+        } catch (ServiceIaException e) {
+            throw e;
+        } catch (ResourceAccessException e) {
+            log.warn("Appel IA POST {} : service injoignable après {} ms ({})",
+                    CHEMIN_ANALYSE_DOCUMENT, dureeMs(debut), motifReseau(e));
+            throw new ServiceIaException(TypeErreurServiceIa.INDISPONIBLE, e);
+        } catch (RestClientException e) {
+            log.error("Appel IA POST {} : réponse illisible après {} ms ({})",
+                    CHEMIN_ANALYSE_DOCUMENT, dureeMs(debut), e.getClass().getSimpleName());
+            throw new ServiceIaException(TypeErreurServiceIa.REPONSE_INVALIDE, e);
+        }
     }
 
     // ---------------------------------------------------------------- envoi commun
@@ -278,11 +283,6 @@ public class ServiceIaClient {
 
     // ---------------------------------------------------------------- erreurs FastAPI
 
-    /**
-     * Convertit une réponse d'erreur de FastAPI. Deux formats existent :
-     * {@code {"error": {"code", "message", "details"}}} (erreurs du service IA) et
-     * {@code {"detail": ...}} (clé interne refusée, validation FastAPI).
-     */
     private ServiceIaException traduireErreur(String chemin, ClientHttpResponse reponse, long dureeMs) throws IOException {
         int statut = reponse.getStatusCode().value();
         CorpsErreurIa corps = lireCorpsErreur(reponse);
@@ -328,7 +328,6 @@ public class ServiceIaClient {
         }
     }
 
-    /** Code d'erreur FastAPI, uniquement s'il a la forme attendue (évite l'injection dans les logs). */
     private static String codeSur(CorpsErreurIa corps) {
         if (corps == null || corps.error() == null || corps.error().code() == null) {
             return null;
@@ -377,17 +376,14 @@ public class ServiceIaClient {
         return (System.nanoTime() - debutNanos) / 1_000_000;
     }
 
-    /** Corps de {@code GET /health} ({@code ai/app/api/routes/health.py}). */
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ReponseSanteIa(String status, String service, String version, String environment) {
     }
 
-    /** Corps d'erreur FastAPI : {@code {"error": {...}}} ou {@code {"detail": ...}}. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     record CorpsErreurIa(DetailErreurIa error, Object detail) {
     }
 
-    /** Seul le code est exploité ; le message distant n'est jamais réutilisé. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     record DetailErreurIa(String code) {
     }

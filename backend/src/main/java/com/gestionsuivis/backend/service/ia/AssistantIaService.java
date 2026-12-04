@@ -48,9 +48,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -60,22 +62,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Assistant IA côté backend (React → Spring Boot → FastAPI → fournisseur IA).
- * <ul>
- *   <li>authentifie l'utilisateur et vérifie ses droits avant tout appel ;</li>
- *   <li>n'envoie au service IA que des données qu'il a le droit de voir ;</li>
- *   <li>conserve l'historique des conversations dans la base (FastAPI est sans état) ;</li>
- *   <li>n'appelle jamais fournisseur IA directement et ne fait pas de nouvelle tentative.</li>
- * </ul>
- * L'appel au service IA (jusqu'à 60 s) est fait hors transaction pour ne pas
- * bloquer de connexion à la base.
- */
 @Slf4j
 @Service
 public class AssistantIaService {
 
-    /** FastAPI accepte 50 messages : 49 d'historique au plus + la nouvelle question. */
     static final int HISTORIQUE_MAX = ServiceIaClient.NOMBRE_MAX_MESSAGES - 1;
     static final int LONGUEUR_TITRE = 60;
     static final int ACTIVITES_MAX_ANALYSE = 100;
@@ -130,14 +120,11 @@ public class AssistantIaService {
         UtilisateurConnecte u = utilisateurCourant.obtenir();
         String question = requete.content().trim();
 
-        // 1. Lecture : propriété de la conversation, historique et contexte autorisé.
         Preparation preparation = lecture.execute(statut -> preparer(u, requete.conversationId(), question));
 
-        // 2. Appel au service IA, hors transaction.
         ChatIaReponse reponse = client.envoyerChat(new ChatIaRequete(preparation.messages(), u.id().toString(),
                 requete.conversationId() == null ? null : requete.conversationId().toString(), null));
 
-        // 3. Écriture : question, réponse et consommation.
         return ecriture.execute(statut -> enregistrer(u, requete.conversationId(), question, reponse));
     }
 
@@ -283,9 +270,14 @@ public class AssistantIaService {
         return client.verifierSante();
     }
 
+    // ---------------------------------------------------------------- analyse de document
+
+    public String analyserDocument(MultipartFile file, String prompt) throws IOException {
+        return client.analyserDocument(file, prompt);
+    }
+
     // ---------------------------------------------------------------- utilitaires
 
-    /** Une conversation d'un autre utilisateur est traitée comme introuvable. */
     private ConversationIa chargerSienne(UtilisateurConnecte u, UUID conversationId) {
         return conversations.findByIdAndProprietaireId(conversationId, u.id())
                 .orElseThrow(() -> new RessourceIntrouvableException("Conversation introuvable."));
@@ -299,7 +291,6 @@ public class AssistantIaService {
         return message;
     }
 
-    /** Trace {@code ai_usage_events} : route appelée, modèle et jetons ({@code cost_usd} laissé à 0, non fourni par l'IA). */
     private void tracerUsage(UtilisateurConnecte u, String operation, String modele, UsageIa usage) {
         EvenementUsageIa evenement = new EvenementUsageIa();
         evenement.setUtilisateurId(u.id());
@@ -313,7 +304,6 @@ public class AssistantIaService {
         usages.save(evenement);
     }
 
-    /** Format lu par {@code build_analyze_risks_prompt} : {@code title}, {@code status}, {@code due_date}. */
     private static Map<String, Object> versLigneIa(Activite activite) {
         Map<String, Object> ligne = new LinkedHashMap<>();
         ligne.put("title", activite.getTitre());

@@ -14,23 +14,16 @@ import com.gestionsuivis.backend.service.ia.AssistantIaService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Assistant IA côté backend. Le frontend appelle uniquement ces routes ; Spring
- * Boot appelle le service FastAPI (jamais fournisseur IA directement).
- */
 @RestController
 @RequestMapping("/api/ai")
 @RequiredArgsConstructor
@@ -73,9 +66,29 @@ public class AssistantIaController {
         return service.genererRapport(requete);
     }
 
-    /** Disponibilité du service IA (ADMIN). */
     @GetMapping("/health")
     public SanteServiceIa sante() {
         return service.sante();
+    }
+
+    @PostMapping(value = "/analyze-document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> analyserDocument(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "prompt", required = false) String prompt // Nouveau paramètre
+    ) {
+        try {
+            String resultat = service.analyserDocument(file, prompt);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(resultat);
+        } catch (IOException e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body("{\"error\": \"Erreur lors de la lecture du fichier.\"}");
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body("{\"error\": \"Erreur du service IA : " + e.getMessage() + "\"}");
+        }
     }
 }

@@ -20,11 +20,9 @@ const initialMessages: AIMessageType[] = [
 export function AIAssistantPage() {
   const [messages, setMessages] = useState<AIMessageType[]>(initialMessages);
   const [isLoading, setIsLoading] = useState(false);
-  // Identifiant de la conversation côté backend : l'IA garde ainsi le fil de l'échange.
   const [conversationId, setConversationId] = useState<string | null>(null);
 
   const handleSend = async (content: string) => {
-    // Message utilisateur
     const userMessage: AIMessageType = {
       id: `m-${Date.now()}-u`,
       role: 'user',
@@ -36,7 +34,6 @@ export function AIAssistantPage() {
     setIsLoading(true);
 
     try {
-      // Appel au backend Spring Boot (qui interroge le service IA)
       const response = await aiService.chat(content, conversationId);
       setConversationId(response.conversationId);
 
@@ -64,6 +61,65 @@ export function AIAssistantPage() {
     }
   };
 
+  const handleDocumentUpload = async (file: File, prompt?: string) => {
+    setIsLoading(true);
+    
+    // Message affiché : le prompt s'il y en a un, sinon le nom du fichier
+    const displayContent = prompt ? prompt : `📄 Analyse du document : **${file.name}**`;
+
+    const userMessage: AIMessageType = {
+      id: `m-${Date.now()}-u`,
+      role: 'user',
+      content: displayContent,
+      createdAt: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, userMessage]);
+
+    const formData = new FormData();
+    formData.append('file', file);
+    if (prompt) {
+      formData.append('prompt', prompt);
+    }
+
+    try {
+      const response = await fetch('/api/ai/analyze-document', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) throw new Error(`Erreur HTTP: ${response.status}`);
+
+      const textData = await response.text();
+      let finalContent = textData;
+      try {
+        const jsonData = JSON.parse(textData);
+        finalContent = jsonData.summary || jsonData.message || textData;
+      } catch (e) {
+        console.warn("La réponse n'est pas du JSON valide");
+      }
+      
+      const aiMessage: AIMessageType = {
+        id: `m-${Date.now()}-a`,
+        role: 'assistant',
+        content: finalContent,
+        createdAt: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, aiMessage]);
+
+    } catch (error) {
+      console.error("Erreur détaillée :", error);
+      const errorMessage: AIMessageType = {
+        id: `m-${Date.now()}-e`,
+        role: 'assistant',
+        content: "Désolé, une erreur est survenue lors de l'analyse du document. Veuillez réessayer.",
+        createdAt: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, errorMessage]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <Container className="py-6">
       <PageHeader
@@ -72,7 +128,12 @@ export function AIAssistantPage() {
       />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_320px]">
-        <AIChat messages={messages} isLoading={isLoading} onSend={handleSend} />
+        <AIChat 
+          messages={messages} 
+          isLoading={isLoading} 
+          onSend={handleSend} 
+          onDocumentUpload={handleDocumentUpload}
+        />
         <AIInsightsPanel onSelectQuestion={handleSend} />
       </div>
     </Container>
