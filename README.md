@@ -1,68 +1,57 @@
-# \# Gestion Suivis — ProjectManager SaaS
+# Gestion Suivis — ProjectManager SaaS
 
-# 
+Plateforme SaaS de gestion de projets et d'équipes.
 
-# Plateforme SaaS de gestion de projets et d'équipes.
+## Architecture
 
-# 
+1. **Frontend (React / TypeScript)** : tableau de bord, projets, activités, rapports, assistant IA.
+2. **Backend (Java / Spring Boot)** : API REST, authentification (cookie JWT + CSRF), données, et seul point d'accès au service IA.
+3. **Service IA (Python / FastAPI)** : micro-service IA (Groq, ou mode démo `USE_MOCK=true`).
 
-# \## Architecture du projet
+Flux : Frontend → Backend (port 3000) → Service IA (port 8000) → Groq.
+Le frontend n'appelle jamais le service IA directement.
 
-# 
+## Prérequis
 
-# Ce projet est composé de 3 parties :
+Node.js (pnpm), Java 21, PostgreSQL 17, Python 3.12.
 
-# 
+## Lancer le projet en local
 
-# 1\. \*\*Frontend (React / TypeScript)\*\* : Interface utilisateur (Dashboard, Projets, Activités, Assistant IA).
+### 1. Base de données
 
-# 2\. \*\*Backend (Java / Spring Boot)\*\* : API REST, authentification JWT, gestion des données et proxy vers le service IA.
+```bash
+psql -U postgres -c "CREATE DATABASE projectmanager;"
+cd ProjectManager_SaaS_Database/database
+# Toutes les migrations, dans l'ordre (001, 004, 005, 006, 007), puis le jeu de données de dev :
+for f in migrations/*.sql seeds/*.sql; do psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f "$f"; done
+psql -U postgres -d projectmanager -v app_password=MOT_DE_PASSE -f roles/create_app_role.sql
+```
 
-# 3\. \*\*Service IA (Python / FastAPI)\*\* : Micro-service dédié à l'intelligence artificielle (Groq).
+Le backend vérifie le schéma au démarrage (`ddl-auto=validate`) : une migration manquante l'empêche de démarrer.
 
-# 
+### 2. Service IA
 
-# Flux de données :
+```bash
+cd ai
+cp .env.example .env     # renseigner INTERNAL_API_KEY ; GROQ_API_KEY et USE_MOCK=false pour une vraie IA
+pip install -r requirements.txt
+uvicorn app.main:app --port 8000
+```
 
-# Frontend (React) → Backend (Spring Boot) → Service IA (FastAPI) → Groq API
+### 3. Backend
 
-# 
+```bash
+cd backend
+cp .env.example .env     # AI_INTERNAL_API_KEY = même valeur que INTERNAL_API_KEY du service IA
+./mvnw spring-boot:run
+```
 
-# \## Prérequis pour lancer le projet complet
+### 4. Frontend
 
-# 
+```bash
+cp .env.example .env
+pnpm install
+pnpm dev                 # http://localhost:5173 (proxy /api → backend)
+```
 
-# \- Node.js (pnpm)
-
-# \- Java 21 (Temurin)
-
-# \- PostgreSQL 17
-
-# \- Python 3.12
-
-# 
-
-# \## Lancer le projet en local
-
-# 
-
-# \### 1. Base de données
-
-# 
-
-# ```bash
-
-# psql -U postgres -c "CREATE DATABASE projectmanager;"
-# 
-# psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f ProjectManager_SaaS_Database/database/migrations/20260930_001_projectmanager_initial_schema.sql
-# 
-# psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f ProjectManager_SaaS_Database/database/migrations/20261104_004_add_start_date_to_activities.sql
-# 
-# psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f ProjectManager_SaaS_Database/database/migrations/20261130_005_add_super_admin_role.sql
-# 
-# psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f ProjectManager_SaaS_Database/database/migrations/20261130_006_platform_billing_password_reset.sql
-# 
-# psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f ProjectManager_SaaS_Database/database/seeds/20260930_002_projectmanager_dev_seed.sql
-# 
-# psql -U postgres -d projectmanager -v app_password=MOT_DE_PASSE -f ProjectManager_SaaS_Database/database/roles/create_app_role.sql
-
+Voir aussi `INTEGRATION_GUIDE.md` et `backend/docs/API.md`.

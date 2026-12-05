@@ -126,7 +126,9 @@ public class SecurityConfig {
                 // frontend seraient alors refusées. Le jeton reste donc stable pendant la session.
                 .csrf(csrf -> csrf.spa()
                         .ignoringRequestMatchers("/api/auth/login", "/api/auth/logout", "/api/auth/register",
-                                "/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/register-company")
+                                "/api/auth/forgot-password", "/api/auth/verify-reset-code",
+                                "/api/auth/complete-password-reset", "/api/auth/reset-password",
+                                "/api/auth/register-company")
                         .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy()))
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
                 .addFilterBefore(new CookieJwtFilter(jwtDecoder, convertisseur), BearerTokenAuthenticationFilter.class)
@@ -138,7 +140,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(autorisations -> autorisations
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/logout",
-                                "/api/auth/register", "/api/auth/forgot-password", "/api/auth/reset-password",
+                                "/api/auth/register", "/api/auth/forgot-password", "/api/auth/verify-reset-code",
+                                "/api/auth/complete-password-reset", "/api/auth/reset-password",
                                 "/api/auth/register-company").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/auth/config").permitAll()
                         .requestMatchers("/error").permitAll()

@@ -55,6 +55,8 @@ import java.util.regex.Pattern;
 public class ServiceIaClient {
 
     public static final String ENTETE_CLE_INTERNE = "X-Internal-API-Key";
+    /** Identifiant de l'utilisateur : le service IA limite le débit par utilisateur et non pour tout le backend. */
+    public static final String ENTETE_UTILISATEUR = "X-User-Id";
     public static final String CHEMIN_SANTE = "/health";
     public static final String CHEMIN_CHAT = "/api/ai/chat";
     public static final String CHEMIN_ANALYSE_RISQUES = "/api/ai/analyze-risks";
@@ -144,7 +146,7 @@ public class ServiceIaClient {
         validerAvantEnvoi(requete);
 
         long debut = System.nanoTime();
-        ChatIaReponse reponse = poster(CHEMIN_CHAT, requete, ChatIaReponse.class, debut);
+        ChatIaReponse reponse = poster(CHEMIN_CHAT, requete, ChatIaReponse.class, debut, requete.identifiantUtilisateur());
         verifierReponse(reponse, dureeMs(debut));
         log.info("Appel IA POST {} réussi en {} ms ({} message(s) envoyé(s))",
                 CHEMIN_CHAT, dureeMs(debut), requete.messages().size());
@@ -159,6 +161,11 @@ public class ServiceIaClient {
      * de l'utilisateur. Un seul appel, sans nouvelle tentative.
      */
     public AnalyseRisquesIaReponse analyserRisques(AnalyseRisquesIaRequete requete) {
+        return analyserRisques(requete, null);
+    }
+
+    /** Variante qui transmet l'identifiant de l'utilisateur pour la limitation de débit du service IA. */
+    public AnalyseRisquesIaReponse analyserRisques(AnalyseRisquesIaRequete requete, String identifiantUtilisateur) {
         Objects.requireNonNull(requete, "requete");
         verifierConfigure(CHEMIN_ANALYSE_RISQUES);
         if (requete.nomProjet() == null || requete.nomProjet().isBlank()
@@ -168,7 +175,7 @@ public class ServiceIaClient {
             refuserAvantEnvoi(CHEMIN_ANALYSE_RISQUES, "nom ou description du projet hors limites");
         }
         long debut = System.nanoTime();
-        AnalyseRisquesIaReponse reponse = poster(CHEMIN_ANALYSE_RISQUES, requete, AnalyseRisquesIaReponse.class, debut);
+        AnalyseRisquesIaReponse reponse = poster(CHEMIN_ANALYSE_RISQUES, requete, AnalyseRisquesIaReponse.class, debut, identifiantUtilisateur);
         if (reponse == null || reponse.risqueGlobal() == null || !NIVEAUX_RISQUE.contains(reponse.risqueGlobal())) {
             log.error("Appel IA POST {} : réponse non conforme après {} ms", CHEMIN_ANALYSE_RISQUES, dureeMs(debut));
             throw new ServiceIaException(TypeErreurServiceIa.REPONSE_INVALIDE);
@@ -184,13 +191,18 @@ public class ServiceIaClient {
      * partir d'indicateurs déjà calculés par le backend. Un seul appel.
      */
     public RapportIaReponse genererRapport(RapportIaRequete requete) {
+        return genererRapport(requete, null);
+    }
+
+    /** Variante qui transmet l'identifiant de l'utilisateur pour la limitation de débit du service IA. */
+    public RapportIaReponse genererRapport(RapportIaRequete requete, String identifiantUtilisateur) {
         Objects.requireNonNull(requete, "requete");
         verifierConfigure(CHEMIN_RAPPORT);
         if (requete.typeRapport() == null || !TYPES_RAPPORT.contains(requete.typeRapport()) || requete.data() == null) {
             refuserAvantEnvoi(CHEMIN_RAPPORT, "type de rapport ou données absents");
         }
         long debut = System.nanoTime();
-        RapportIaReponse reponse = poster(CHEMIN_RAPPORT, requete, RapportIaReponse.class, debut);
+        RapportIaReponse reponse = poster(CHEMIN_RAPPORT, requete, RapportIaReponse.class, debut, identifiantUtilisateur);
         if (reponse == null || reponse.content() == null) {
             log.error("Appel IA POST {} : réponse non conforme après {} ms", CHEMIN_RAPPORT, dureeMs(debut));
             throw new ServiceIaException(TypeErreurServiceIa.REPONSE_INVALIDE);
@@ -208,15 +220,19 @@ public class ServiceIaClient {
         }
     }
 
-    private <T> T poster(String chemin, Object corps, Class<T> typeReponse, long debut) {
+    private <T> T poster(String chemin, Object corps, Class<T> typeReponse, long debut, String identifiantUtilisateur) {
         try {
-            return clientChat.post()
+            var requeteHttp = clientChat.post()
                     .uri(chemin)
-                    .contentType(MediaType.APPLICATION_JSON)
+                    .contentType(MediaType.APPLICATION_JSON);
+            if (identifiantUtilisateur != null && !identifiantUtilisateur.isBlank() && !tropLong(identifiantUtilisateur)) {
+                requeteHttp = requeteHttp.header(ENTETE_UTILISATEUR, identifiantUtilisateur);
+            }
+            return requeteHttp
                     .body(corps)
                     .retrieve()
                     .onStatus(HttpStatusCode::isError,
-                            (requeteHttp, reponseHttp) -> {
+                            (requeteSortante, reponseHttp) -> {
                                 throw traduireErreur(chemin, reponseHttp, dureeMs(debut));
                             })
                     .body(typeReponse);

@@ -4,13 +4,13 @@ Ce document explique comment les 3 parties du projet (Frontend, Backend, Service
 
 ## Architecture
 
-Frontend (React) → Backend Principal → Service IA (FastAPI) → Groq API (modèle llama-3.3-70b-versatile)
+Frontend (React) → Backend Principal → Service IA (FastAPI) → Groq API (modèle openai/gpt-oss-120b)
 
 ## Règles d'or
 
 1. **Le Frontend ne doit JAMAIS appeler le Service IA directement.**
 2. **Le Backend Principal est le seul à connaître la clé secrète du Service IA.**
-3. **Le Service IA est "stateless"** (il ne stocke pas les conversations, c'est le Backend qui le fait).
+3. **L'historique de référence est dans la base du Backend.** Le Service IA garde seulement une copie temporaire en mémoire (expirée automatiquement) ; le Backend renvoie l'historique complet à chaque appel.
 
 ---
 
@@ -20,7 +20,8 @@ Le Frontend appelle uniquement le Backend Principal.
 
 - Le Frontend envoie le message de l'utilisateur au Backend.
 - Le Backend renvoie la réponse de l'IA au Frontend.
-- Pour le streaming (effet "ChatGPT"), le Backend fera un proxy du flux SSE vers le Frontend.
+- Routes utilisées : `POST /api/ai/chat`, `GET/DELETE /api/ai/conversations…`, `POST /api/ai/projects/{id}/risk-analysis`, `POST /api/ai/reports`.
+- Le streaming (SSE) n'est pas exposé par le Backend : `/chat/stream` du Service IA n'est pas utilisé pour l'instant.
 
 ---
 
@@ -42,8 +43,11 @@ Le Backend doit avoir deux variables d'environnement :
 4. **Sauvegarde** : Récupérer la réponse de l'IA et la sauvegarder dans SA base de données.
 5. **Réponse au Frontend** : Renvoyer la réponse de l'IA au Frontend.
 
-### Pour le streaming (SSE)
-Le Backend peut soit retransmettre le flux `text/event-stream` tel quel au Frontend, soit le consommer et utiliser WebSocket.
+### Limitation de débit
+Le Backend envoie l'en-tête `X-User-Id` : le Service IA limite le débit par utilisateur (et non pour tout le Backend).
+
+### Streaming (SSE)
+Non implémenté côté Backend (réponse complète en une fois).
 
 ---
 

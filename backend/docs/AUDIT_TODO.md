@@ -18,9 +18,10 @@ backend ouvertes.
 - **Contexte RLS et pool :** le backend conserve `set_config(..., false)` et réécrit le contexte à
   chaque emprunt, y compris par une valeur vide sans organisation. `true` n'est pas approprié à
   cette initialisation, qui peut précéder la transaction et dont le réglage expirerait alors avant
-  les requêtes métier. Un test unitaire couvre les emprunts successifs ; un test PostgreSQL
-  optionnel vérifie la réutilisation d'une connexion Hikari avec deux organisations puis sans
-  contexte.
+  les requêtes métier. Le test PostgreSQL optionnel vérifie, sur une base dédiée avec deux
+  organisations et un rôle applicatif non privilégié, la lecture, les modifications, les
+  suppressions, les activités, les rôles d'organisation et la réinitialisation du contexte sur
+  une connexion Hikari réutilisée.
 - **Références au fournisseur IA :** l'API documente maintenant Spring Boot → FastAPI → Groq.
   Les commentaires et les fixtures de tests backend sont génériques ou alignés sur Groq. Les
   références à Gemini dans le bilan historique sont conservées comme historique, et non comme
@@ -31,11 +32,13 @@ backend ouvertes.
 Les tests automatisés ne remplacent pas la validation d'un environnement PostgreSQL réel.
 Avec une base de test dédiée et le rôle applicatif :
 
-1. exécuter les migrations, puis `backend/scripts/provision_app_role.sql` ;
-2. vérifier que Hibernate démarre avec `ddl-auto=validate` et que les opérations de lecture et
-   d'écriture requises fonctionnent avec `projectmanager_app` ;
-3. lancer `MultiOrganisationRlsPostgresTest` en configurant
-   `RLS_TEST_DB_URL`, `RLS_TEST_DB_USERNAME` et `RLS_TEST_DB_PASSWORD`.
+1. préparer `projectmanager_rls_test` séparément de toute base de développement ou de production,
+   appliquer les migrations sans seed et créer `projectmanager_rls_test_app` non privilégié ;
+2. lancer `MultiOrganisationRlsPostgresTest` avec les variables d'environnement de processus
+   `RLS_TEST_DB_URL`, `RLS_TEST_DB_USERNAME` et `RLS_TEST_DB_PASSWORD` comme décrit dans
+   [SCHEMA_BASE.md](./SCHEMA_BASE.md) ;
+3. conserver les résultats PostgreSQL réels avant de déclarer l'isolation validée.
 
-Le test PostgreSQL ne s'exécute pas si `RLS_TEST_DB_URL` est absent. N'utilisez pas une base de
-production pour cette validation.
+Le test PostgreSQL refuse toute URL hors localhost ou dont la base n'est pas `projectmanager_rls_test`.
+Il ne s'exécute pas si `RLS_TEST_DB_URL` est absent. N'utilisez pas une base de production pour
+cette validation.

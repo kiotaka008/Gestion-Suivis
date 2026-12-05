@@ -14,22 +14,70 @@ import arriere from '../assets/arriere.png';
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
+  const [code, setCode] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [step, setStep] = useState<'email' | 'code' | 'password' | 'done'>('email');
   const [error, setError] = useState<string | null>(null);
-  const [isSending, setIsSending] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
 
-  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const requestCode = async () => {
     setError(null);
-    setSent(false);
-    setIsSending(true);
+    setIsBusy(true);
     try {
       await authService.forgotPassword(email.trim());
-      setSent(true);
+      setCode('');
+      setStep('code');
     } catch (err) {
       setError(messageErreur(err));
     } finally {
-      setIsSending(false);
+      setIsBusy(false);
+    }
+  };
+
+  const onRequest = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    await requestCode();
+  };
+
+  const onVerify = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    setIsBusy(true);
+    try {
+      const result = await authService.verifyResetCode(email.trim(), code);
+      setResetToken(result.resetToken);
+      setStep('password');
+    } catch (err) {
+      setError(messageErreur(err));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const onReset = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    if (password.length < 8) {
+      setError('Le mot de passe doit contenir au moins 8 caractères.');
+      return;
+    }
+    if (password !== confirmation) {
+      setError('Les mots de passe ne correspondent pas.');
+      return;
+    }
+    setIsBusy(true);
+    try {
+      await authService.completePasswordReset(resetToken, password);
+      setResetToken('');
+      setPassword('');
+      setConfirmation('');
+      setStep('done');
+    } catch (err) {
+      setError(messageErreur(err));
+    } finally {
+      setIsBusy(false);
     }
   };
 
@@ -83,12 +131,17 @@ export function ForgotPasswordPage() {
             </div>
 
             <h2 className="text-3xl font-bold text-slate-900 dark:text-white">
-              Mot de passe oublié ?
+              {step === 'email' && 'Mot de passe oublié ?'}
+              {step === 'code' && 'Vérifiez votre adresse e-mail'}
+              {step === 'password' && 'Nouveau mot de passe'}
+              {step === 'done' && 'Mot de passe modifié'}
             </h2>
 
             <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              Saisissez l'adresse e-mail de votre compte : vous recevrez un lien,
-              valable 30 minutes, pour choisir un nouveau mot de passe.
+              {step === 'email' && "Saisissez l'adresse e-mail associée à votre compte."}
+              {step === 'code' && "Si un compte correspond à cette adresse, un code de vérification a été envoyé. Il expire dans 15 minutes."}
+              {step === 'password' && 'Choisissez un nouveau mot de passe pour votre compte.'}
+              {step === 'done' && 'Votre mot de passe a été modifié. Vous pouvez vous connecter avec le nouveau.'}
             </p>
 
             {error && (
@@ -96,44 +149,109 @@ export function ForgotPasswordPage() {
                 {error}
               </Alert>
             )}
-            {sent && (
+            {step === 'code' && (
               <Alert variant="success" className="mt-5">
-                Si un compte correspond à cette adresse, un email vient d'être envoyé. Pensez à vérifier vos
-                courriers indésirables.
+                Cette demande a été prise en compte. Si un compte existe, utilisez le code reçu par e-mail.
+              </Alert>
+            )}
+            {step === 'done' && (
+              <Alert variant="success" className="mt-5">
+                Votre mot de passe est enregistré. Vous pouvez maintenant vous connecter.
               </Alert>
             )}
 
-            <form onSubmit={onSubmit} className="mt-6 space-y-5">
-              <Input
-                label="Adresse e-mail"
-                name="email"
-                type="email"
-                autoComplete="email"
-                placeholder="vous@email.com"
-                leftIcon={<Mail className="h-4 w-4" />}
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setSent(false);
-                }}
-                required
-              />
+            {step === 'email' && (
+              <form onSubmit={onRequest} className="mt-6 space-y-5">
+                <Input
+                  label="Adresse e-mail"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="vous@email.com"
+                  leftIcon={<Mail className="h-4 w-4" />}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={isBusy}
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-blue-600 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:from-indigo-600 hover:to-blue-700 disabled:opacity-60"
+                >
+                  {isBusy ? 'Envoi…' : 'Recevoir un code'}
+                </button>
+              </form>
+            )}
 
-              <button
-                type="submit"
-                disabled={isSending}
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-blue-600 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:from-indigo-600 hover:to-blue-700 disabled:opacity-60"
-              >
-                {isSending ? 'Envoi…' : 'Recevoir le lien'}
-              </button>
-            </form>
+            {step === 'code' && (
+              <form onSubmit={onVerify} className="mt-6 space-y-5">
+                <Input
+                  label="Code de vérification"
+                  name="code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="000000"
+                  maxLength={6}
+                  pattern="[0-9]{6}"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={isBusy || code.length !== 6}
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-blue-600 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:from-indigo-600 hover:to-blue-700 disabled:opacity-60"
+                >
+                  {isBusy ? 'Vérification…' : 'Vérifier le code'}
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={requestCode}
+                  className="w-full text-sm font-semibold text-indigo-600 hover:underline disabled:opacity-60 dark:text-indigo-400"
+                >
+                  Renvoyer un code
+                </button>
+              </form>
+            )}
 
-            <div className="mt-6 flex items-start justify-center gap-2 text-center text-xs text-slate-400">
-              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>
-                Ne partagez jamais vos informations de connexion avec une autre personne.
-              </span>
-            </div>
+            {step === 'password' && (
+              <form onSubmit={onReset} className="mt-6 space-y-5">
+                <Input
+                  label="Nouveau mot de passe"
+                  name="newPassword"
+                  isPassword
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+                <Input
+                  label="Confirmer le mot de passe"
+                  name="confirmPassword"
+                  isPassword
+                  autoComplete="new-password"
+                  value={confirmation}
+                  onChange={(e) => setConfirmation(e.target.value)}
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={isBusy}
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-blue-600 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:from-indigo-600 hover:to-blue-700 disabled:opacity-60"
+                >
+                  {isBusy ? 'Enregistrement…' : 'Enregistrer le mot de passe'}
+                </button>
+              </form>
+            )}
+
+            {step !== 'done' && (
+              <div className="mt-6 flex items-start justify-center gap-2 text-center text-xs text-slate-400">
+                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>Ne partagez jamais vos informations de connexion avec une autre personne.</span>
+              </div>
+            )}
 
             <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-700">
               <Link

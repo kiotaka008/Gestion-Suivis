@@ -242,7 +242,7 @@ public class AssistantIaService {
                     suivi.indicateursRisque(projetId).getFirst());
         });
 
-        AnalyseRisquesIaReponse reponse = client.analyserRisques(donnees.requete());
+        AnalyseRisquesIaReponse reponse = client.analyserRisques(donnees.requete(), u.id().toString());
         ecriture.executeWithoutResult(statut -> tracerUsage(u, "/api/ai/projects/{id}/risk-analysis", reponse.modele(), reponse.usage()));
         List<AnalyseRisquesResponse.Risque> risques = reponse.risks() == null ? List.of()
                 : reponse.risks().stream()
@@ -270,7 +270,7 @@ public class AssistantIaService {
         };
         Map<String, Object> donnees = new LinkedHashMap<>(json.convertValue(bilan, new TypeReference<Map<String, Object>>() {
         }));
-        RapportIaReponse reponse = client.genererRapport(new RapportIaRequete(requete.reportType(), donnees, LANGUE));
+        RapportIaReponse reponse = client.genererRapport(new RapportIaRequete(requete.reportType(), donnees, LANGUE), u.id().toString());
         ecriture.executeWithoutResult(statut -> tracerUsage(u, "/api/ai/reports", reponse.modele(), reponse.usage()));
         return new RapportIaResponse(requete.reportType(), reponse.title(), reponse.content(),
                 reponse.sections() == null ? Map.of() : reponse.sections(), reponse.modele());

@@ -15,11 +15,18 @@ vi.mock('../hooks/useAuth', async () => {
   return { useAuth: () => aide.authEtat };
 });
 vi.mock('../services/authService', () => ({
-  authService: { forgotPassword: vi.fn(), resetPassword: vi.fn() },
+  authService: {
+    forgotPassword: vi.fn(),
+    verifyResetCode: vi.fn(),
+    completePasswordReset: vi.fn(),
+    resetPassword: vi.fn(),
+  },
 }));
 
 beforeEach(() => {
   vi.mocked(authService.forgotPassword).mockReset().mockResolvedValue(undefined);
+  vi.mocked(authService.verifyResetCode).mockReset().mockResolvedValue({ resetToken: 'preuve-verifiee' });
+  vi.mocked(authService.completePasswordReset).mockReset().mockResolvedValue(undefined);
   vi.mocked(authService.resetPassword).mockReset().mockResolvedValue(undefined);
   authEtat.user = null;
   authEtat.isAuthenticated = false;
@@ -31,9 +38,24 @@ describe('Mot de passe oublié', () => {
     const user = userEvent.setup();
     rendre(<ForgotPasswordPage />);
     await user.type(screen.getByLabelText('Adresse e-mail'), 'agathe@company.com');
-    await user.click(screen.getByRole('button', { name: 'Recevoir le lien' }));
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
     expect(authService.forgotPassword).toHaveBeenCalledWith('agathe@company.com');
     expect(await screen.findByText(/Si un compte correspond/)).toBeInTheDocument();
+  });
+
+  it('vérifie le code puis change le mot de passe après confirmation', async () => {
+    const user = userEvent.setup();
+    rendre(<ForgotPasswordPage />);
+    await user.type(screen.getByLabelText('Adresse e-mail'), 'agathe@company.com');
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
+    await user.type(await screen.findByLabelText('Code de vérification'), '001234');
+    await user.click(screen.getByRole('button', { name: 'Vérifier le code' }));
+    expect(authService.verifyResetCode).toHaveBeenCalledWith('agathe@company.com', '001234');
+    await user.type(await screen.findByLabelText('Nouveau mot de passe'), 'Nouveau12345');
+    await user.type(screen.getByLabelText('Confirmer le mot de passe'), 'Nouveau12345');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
+    expect(authService.completePasswordReset).toHaveBeenCalledWith('preuve-verifiee', 'Nouveau12345');
+    expect(await screen.findByText(/Votre mot de passe est enregistré/)).toBeInTheDocument();
   });
 
   it('affiche le message du backend (messagerie non configurée)', async () => {
@@ -41,7 +63,7 @@ describe('Mot de passe oublié', () => {
     const user = userEvent.setup();
     rendre(<ForgotPasswordPage />);
     await user.type(screen.getByLabelText('Adresse e-mail'), 'a@b.fr');
-    await user.click(screen.getByRole('button', { name: 'Recevoir le lien' }));
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
     expect(await screen.findByText('Envoi non configuré.')).toBeInTheDocument();
   });
 });

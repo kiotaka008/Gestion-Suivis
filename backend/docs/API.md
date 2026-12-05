@@ -16,6 +16,12 @@ Variables d'environnement (aucune n'est obligatoire pour démarrer, sauf la base
 | `COOKIE_SECURE` | `true` en HTTPS (production) | `false` |
 | `CORS_ALLOWED_ORIGINS` | origines supplémentaires, séparées par des virgules | — (5173 et 3000 toujours autorisés) |
 | `AUTH_REGISTRATION_ENABLED` | ouvre `POST /api/auth/register` | `false` |
+| `MAIL_HOST` | hôte SMTP requis pour la récupération | absent (email indisponible) |
+| `MAIL_PORT` | port SMTP | `587` |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | identifiants SMTP | — |
+| `MAIL_FROM` | adresse expéditrice | identifiant SMTP |
+| `MAIL_STARTTLS` | active TLS pour SMTP | `true` |
+| `MAIL_LOG_ONLY` | journalisation de test des emails non sensibles ; désactive la récupération par code | `false` |
 | `SERVER_PORT` | port de l'API | `3000` |
 | `AI_SERVICE_URL` | adresse du service FastAPI | absent → IA « indisponible » |
 | `AI_INTERNAL_API_KEY` | clé `X-Internal-API-Key` (16 caractères min.) | absent → IA « indisponible » |
@@ -48,7 +54,8 @@ immédiatement). Avec le jeu de données de développement, utiliser ses comptes
   renvoyées sont limitées à son organisation (filtre Hibernate `@TenantId` + RLS PostgreSQL).
   Une ressource d'une autre organisation répond 404.
 - **Énumérations** (valeurs JSON = valeurs des types ENUM PostgreSQL = frontend) :
-  - rôles `admin`, `manager`, `member` (= EMPLOYE) ;
+  - rôles applicatifs `super_admin` (équipe plateforme) et, dans une organisation cliente, `admin`, `manager`, `member` (= EMPLOYE) ;
+  - rôles d'équipe plateforme `super_admin`, `support`, `finance` ; ils ne remplacent pas le rôle applicatif `super_admin` ;
   - projets `active`, `on_hold`, `completed`, `archived` ;
   - activités `todo`, `in_progress`, `done`, `blocked` (le retard est calculé : `isOverdue`) ;
   - priorités `low`, `medium`, `high`, `urgent` ;
@@ -189,6 +196,8 @@ et les alertes de retard des activités échues.
 | POST | `/reports` | `{ reportType: weekly\|monthly\|project\|productivity, projectId? }` | `{ reportType, title, content, sections, model }` | connecté (périmètre) |
 | GET | `/health` | — | `{ disponible, statut, version, environnement, latenceMs }` | ADMIN |
 
+Lorsque le réglage plateforme « Assistant IA » est désactivé, les routes `/api/ai/**` sont refusées aux comptes des organisations clientes (403). Les comptes de l'équipe éditeur ne sont pas soumis aux règles d'accès des organisations clientes.
+
 Le backend ajoute à la question un résumé des seules données visibles par l'utilisateur
 (sans email ni nom de collègue), conserve l'historique (49 derniers messages renvoyés à
 FastAPI), trace la consommation de jetons (`ai_messages.tokens_used`, `ai_usage_events`),
@@ -231,10 +240,19 @@ curl -H "Authorization: Bearer <jeton>" http://localhost:3000/api/suivi/taches-n
 ### Compte (public) — `/api/auth`
 | Méthode | URL | Corps | Réponse |
 |---|---|---|---|
-| GET | `/config` | — | `{ registrationEnabled, companySignupEnabled, passwordResetEnabled }` |
-| POST | `/forgot-password` | `{ email }` | 202 que le compte existe ou non ; 429 (3 par heure et par email) ; 503 si SMTP absent |
-| POST | `/reset-password` | `{ token, newPassword }` | 204 ; 422 lien invalide, expiré (30 min) ou déjà utilisé. Ferme toutes les sessions |
+| GET | `/config` | — | `{ registrationEnabled, companySignupEnabled, passwordResetEnabled, aiAssistantEnabled }` |
+| POST | `/forgot-password` | `{ email }` | 202 réponse neutre ; 429 (1/minute, 5/heure, 10/jour par email et IP) ; 503 si SMTP absent |
+| POST | `/verify-reset-code` | `{ email, code }` | 200 `{ resetToken }` ; 422 si code incorrect, expiré ou épuisé (5 essais maximum) |
+| POST | `/complete-password-reset` | `{ resetToken, newPassword }` | 204 ; 422 si preuve invalide, expirée ou déjà utilisée. Invalide les sessions |
+| POST | `/reset-password` | `{ token, newPassword }` | 204 ; maintien de compatibilité pour les anciens liens d'invitation (30 min) |
 | POST | `/register-company` | `{ company, name, email, password }` | 201 `{ organization, organizationName }` ; 403 si fermé |
+
+Les codes de récupération sont à 6 chiffres, valables 15 minutes, protégés par HMAC avec `JWT_SECRET`
+et jamais écrits dans les journaux ou les réponses API. Le jeton `resetToken` renvoyé après vérification
+est une preuve aléatoire distincte, stockée sous forme hachée et utilisable une seule fois.
+Configurer SMTP avec les variables ci-dessus pour activer le parcours ; `MAIL_LOG_ONLY=true` ne
+simule pas la récupération et ne journalise jamais le code. En production, définir un `JWT_SECRET`
+stable d'au moins 32 octets.
 
 `POST /login` accepte `remember: true` (session de 14 jours). `POST /change-password` ferme les autres sessions.
 `GET/PATCH /api/users/me/notification-preferences` : `{ project, activity, deadline }`.

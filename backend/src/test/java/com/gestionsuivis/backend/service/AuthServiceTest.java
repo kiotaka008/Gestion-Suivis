@@ -129,6 +129,18 @@ class AuthServiceTest {
     }
 
     @Test
+    void connexionApresReinitialisation_accepteLeNouveauEtRefuseLAncienMotDePasse() {
+        utilisateur.setMotDePasseHash(encodeur.encode("NouveauMotDePasse1"));
+        AuthService service = service(false);
+
+        assertThat(service.connecter(new ConnexionRequest(
+                utilisateur.getEmail(), "NouveauMotDePasse1")).utilisateur().id()).isEqualTo(utilisateur.getId());
+        assertThatThrownBy(() -> service.connecter(
+                new ConnexionRequest(utilisateur.getEmail(), MOT_DE_PASSE)))
+                .isInstanceOf(IdentifiantsInvalidesException.class);
+    }
+
+    @Test
     void memeEmailDansDeuxOrganisations_exigeLOrganisation() {
         compte("jean@company.com", Donnees.ORGANISATION);
         Utilisateur jeanAutre = compte("jean@company.com", AUTRE_ORGANISATION);
