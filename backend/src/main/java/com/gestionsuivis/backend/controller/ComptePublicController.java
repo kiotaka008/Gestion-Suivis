@@ -2,9 +2,6 @@ package com.gestionsuivis.backend.controller;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.gestionsuivis.backend.dto.OctetsBcrypt;
-import com.gestionsuivis.backend.dto.auth.CompleterReinitialisationRequest;
-import com.gestionsuivis.backend.dto.auth.VerificationCodeRequest;
-import com.gestionsuivis.backend.dto.auth.VerificationCodeResponse;
 import com.gestionsuivis.backend.dto.organisation.OrganisationDto;
 import com.gestionsuivis.backend.exception.ServiceIndisponibleException;
 import com.gestionsuivis.backend.security.LimiteurConnexion;
@@ -69,33 +66,20 @@ public class ComptePublicController {
         var parametres = organisations.parametres();
         return Map.of("registrationEnabled", securite.inscriptionOuverte(),
                 "companySignupEnabled", parametres.isInscriptionEntreprise(),
-                "passwordResetEnabled", emails.estSmtpActif(),
+                "passwordResetEnabled", emails.estActif(),
                 "aiAssistantEnabled", parametres.isAssistantIa());
     }
 
     /** 202 dans tous les cas : la réponse ne dit pas si un compte existe. */
     @PostMapping("/forgot-password")
     public ResponseEntity<Void> motDePasseOublie(@Valid @RequestBody Demande demande, HttpServletRequest http) {
-        if (!emails.estSmtpActif()) {
+        if (!emails.estActif()) {
             throw new ServiceIndisponibleException("L'envoi d'emails n'est pas configuré. Contactez un administrateur.");
         }
-        limiteur.verifierRecuperation(LimiteurConnexion.normaliserEmail(demande.email()), http.getRemoteAddr());
-        reinitialisation.demanderCode(demande.email());
+        limiteur.verifier("oubli-ip:" + http.getRemoteAddr(), DEMANDES_PAR_IP);
+        limiteur.verifier("oubli-email:" + LimiteurConnexion.normaliserEmail(demande.email()), DEMANDES_PAR_EMAIL);
+        reinitialisation.demander(demande.email());
         return ResponseEntity.accepted().build();
-    }
-
-    @PostMapping("/verify-reset-code")
-    public VerificationCodeResponse verifierCode(@Valid @RequestBody VerificationCodeRequest requete,
-                                                   HttpServletRequest http) {
-        limiteur.verifier("verification-code-ip:" + http.getRemoteAddr(), DEMANDES_PAR_IP);
-        return new VerificationCodeResponse(reinitialisation.verifierCode(requete.email(), requete.code()));
-    }
-
-    @PostMapping("/complete-password-reset")
-    public ResponseEntity<Void> completerReinitialisation(
-            @Valid @RequestBody CompleterReinitialisationRequest requete) {
-        reinitialisation.completerReinitialisation(requete.resetToken(), requete.newPassword());
-        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/reset-password")

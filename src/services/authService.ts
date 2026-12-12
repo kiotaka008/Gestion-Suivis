@@ -66,15 +66,6 @@ export const authService = {
     await api.post('/auth/forgot-password', { email });
   },
 
-  async verifyResetCode(email: string, code: string): Promise<{ resetToken: string }> {
-    const { data } = await api.post<{ resetToken: string }>('/auth/verify-reset-code', { email, code });
-    return data;
-  },
-
-  async completePasswordReset(resetToken: string, newPassword: string): Promise<void> {
-    await api.post('/auth/complete-password-reset', { resetToken, newPassword });
-  },
-
   async resetPassword(token: string, newPassword: string): Promise<void> {
     await api.post('/auth/reset-password', { token, newPassword });
   },

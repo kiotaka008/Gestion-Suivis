@@ -9,7 +9,6 @@ données (branche `develop`, dossier `ProjectManager_SaaS_Database/`) :
 | `database/migrations/20261104_004_add_start_date_to_activities.sql` | ajoute `activities.start_date` |
 | `database/migrations/20261130_005_add_super_admin_role.sql` | ajoute le rôle plateforme `super_admin` |
 | `database/migrations/20261130_006_platform_billing_password_reset.sql` | console plateforme, sessions et jetons de réinitialisation |
-| `database/migrations/20261203_007_password_reset_codes.sql` | défis de récupération par code à usage unique |
 | `database/seeds/20260930_002_projectmanager_dev_seed.sql` | jeu de données de développement (mot de passe `password123`) |
 
 **Le backend ne crée ni ne modifie aucune table** : `spring.jpa.hibernate.ddl-auto=validate`.
@@ -24,7 +23,6 @@ psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f database/migrations/202
 psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f database/migrations/20261104_004_add_start_date_to_activities.sql
 psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f database/migrations/20261130_005_add_super_admin_role.sql
 psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f database/migrations/20261130_006_platform_billing_password_reset.sql
-psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f database/migrations/20261203_007_password_reset_codes.sql
 psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f database/seeds/20260930_002_projectmanager_dev_seed.sql
 ```
 
@@ -150,7 +148,6 @@ connexion répond 422 sur le champ `organization` : il faut alors envoyer le slu
 | `ai_messages` | `MessageConversationIa` | `tokens_used` : jetons du prompt (question) ou de la réponse |
 | `ai_usage_events` | `EvenementUsageIa` | `endpoint` = route backend (`/api/ai/chat`…), `cost_usd` = 0 (non fourni par l'IA), `status` = `success` |
 | `audit_logs` | `JournalAudit` | actions `<type>.<action>` (`user.login`, `project.created`, `activity.deleted`…) ; `metadata` non renseigné |
-| `password_reset_codes` | `CodeReinitialisation` | code et preuve stockés sous forme HMAC/SHA-256 ; table hors RLS comme `password_reset_tokens`, car elle est consultée avant authentification |
 
 ### Types ENUM PostgreSQL
 

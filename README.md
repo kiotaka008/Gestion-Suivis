@@ -22,7 +22,7 @@ Node.js (pnpm), Java 21, PostgreSQL 17, Python 3.12.
 ```bash
 psql -U postgres -c "CREATE DATABASE projectmanager;"
 cd ProjectManager_SaaS_Database/database
-# Toutes les migrations, dans l'ordre (001, 004, 005, 006, 007), puis le jeu de données de dev :
+# Toutes les migrations, dans l'ordre (001, 004, 005, 006), puis le jeu de données de dev :
 for f in migrations/*.sql seeds/*.sql; do psql -U postgres -d projectmanager -v ON_ERROR_STOP=1 -f "$f"; done
 psql -U postgres -d projectmanager -v app_password=MOT_DE_PASSE -f roles/create_app_role.sql
 ```
