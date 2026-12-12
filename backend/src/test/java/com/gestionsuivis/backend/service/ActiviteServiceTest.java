@@ -582,4 +582,65 @@ class ActiviteServiceTest {
         verify(activites, never()).saveAndFlush(any());
         verify(activites, never()).avancementMoyen(any());
     }
+
+    // ---------------------------------------------------------------- dates dans celles du projet
+
+    @Test
+    void creation_echeanceApresLaFinDuProjet_refusee() {
+        when(courant.obtenir()).thenReturn(Donnees.connecte(manager));
+        projet.setDateDebut(LocalDate.of(2025, 10, 1));
+        projet.setDateEcheance(LocalDate.of(2025, 10, 31));
+
+        assertThatThrownBy(() -> service.creer(new CreerActiviteRequest("Hors délai", null, projet.getId(), null,
+                null, null, LocalDate.of(2025, 10, 10), LocalDate.of(2025, 11, 30), null)))
+                .isInstanceOf(RequeteInvalideException.class)
+                .hasMessageContaining("31/10/2025")
+                .satisfies(e -> assertThat(((RequeteInvalideException) e).getChamp()).isEqualTo("dueDate"));
+        verify(activites, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void creation_debutAvantLeDebutDuProjet_refusee() {
+        when(courant.obtenir()).thenReturn(Donnees.connecte(manager));
+        projet.setDateDebut(LocalDate.of(2025, 10, 1));
+
+        assertThatThrownBy(() -> service.creer(new CreerActiviteRequest("Trop tôt", null, projet.getId(), null,
+                null, null, LocalDate.of(2025, 9, 20), null, null)))
+                .isInstanceOf(RequeteInvalideException.class)
+                .satisfies(e -> assertThat(((RequeteInvalideException) e).getChamp()).isEqualTo("startDate"));
+    }
+
+    @Test
+    void creation_datesDansLeProjet_acceptee() {
+        when(courant.obtenir()).thenReturn(Donnees.connecte(manager));
+        projet.setDateDebut(LocalDate.of(2025, 10, 1));
+        projet.setDateEcheance(LocalDate.of(2025, 10, 31));
+
+        ActiviteResponse reponse = service.creer(new CreerActiviteRequest("Dans les dates", null, projet.getId(),
+                null, null, null, LocalDate.of(2025, 10, 1), LocalDate.of(2025, 10, 31), null));
+
+        assertThat(reponse.dueDate()).isEqualTo(LocalDate.of(2025, 10, 31));
+    }
+
+    @Test
+    void modification_nouvelleEcheanceHorsProjet_refusee() {
+        when(courant.obtenir()).thenReturn(Donnees.connecte(manager));
+        projet.setDateEcheance(LocalDate.of(2025, 10, 31));
+
+        assertThatThrownBy(() -> service.modifier(activite.getId(), new ModifierActiviteRequest(
+                null, null, null, null, null, null, LocalDate.of(2025, 12, 1), null)))
+                .isInstanceOf(RequeteInvalideException.class);
+    }
+
+    @Test
+    void modification_suiviSurActiviteDejaHorsProjet_resteAutorisee() {
+        // Donnée ancienne : échéance de l'activité (20/10) déjà après celle du projet (10/10).
+        when(courant.obtenir()).thenReturn(Donnees.connecte(employe));
+        projet.setDateEcheance(LocalDate.of(2025, 10, 10));
+
+        ActiviteResponse reponse = service.modifier(activite.getId(), new ModifierActiviteRequest(
+                null, null, null, null, null, null, null, 40));
+
+        assertThat(reponse.progress()).isEqualTo(40);
+    }
 }

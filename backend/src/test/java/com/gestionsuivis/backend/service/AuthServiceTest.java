@@ -8,6 +8,7 @@ import com.gestionsuivis.backend.entity.Organisation;
 import com.gestionsuivis.backend.entity.Role;
 import com.gestionsuivis.backend.entity.Utilisateur;
 import com.gestionsuivis.backend.exception.AccesInterditException;
+import com.gestionsuivis.backend.exception.ChoixOrganisationException;
 import com.gestionsuivis.backend.exception.IdentifiantsInvalidesException;
 import com.gestionsuivis.backend.exception.RequeteInvalideException;
 import com.gestionsuivis.backend.mapper.UtilisateurMapper;
@@ -154,6 +155,31 @@ class AuthServiceTest {
                 new ConnexionRequest("jean@company.com", MOT_DE_PASSE, "autre"));
         assertThat(resultat.utilisateur().id()).isEqualTo(jeanAutre.getId());
         assertThat(resultat.utilisateur().organizationId()).isEqualTo(AUTRE_ORGANISATION);
+    }
+
+    @Test
+    void memeEmailDansDeuxOrganisations_proposeLesOrganisationsDuCompte() {
+        compte("jean@company.com", Donnees.ORGANISATION);
+        compte("jean@company.com", AUTRE_ORGANISATION);
+        when(organisations.findAllById(any())).thenReturn(List.of(organisation(Donnees.ORGANISATION, "demo-corp"),
+                organisation(AUTRE_ORGANISATION, "autre")));
+        AuthService service = service(false);
+
+        assertThatThrownBy(() -> service.connecter(new ConnexionRequest("jean@company.com", MOT_DE_PASSE)))
+                .isInstanceOf(ChoixOrganisationException.class)
+                .satisfies(e -> assertThat(((ChoixOrganisationException) e).getOrganisations())
+                        .extracting(ChoixOrganisationException.OrganisationProposee::slug)
+                        .containsExactly("autre", "demo-corp"));
+    }
+
+    @Test
+    void mauvaisMotDePasse_neRevelePasLesOrganisations() {
+        compte("jean@company.com", Donnees.ORGANISATION);
+        compte("jean@company.com", AUTRE_ORGANISATION);
+        AuthService service = service(false);
+
+        assertThatThrownBy(() -> service.connecter(new ConnexionRequest("jean@company.com", "mauvais-mdp")))
+                .isInstanceOf(IdentifiantsInvalidesException.class);
     }
 
     @Test

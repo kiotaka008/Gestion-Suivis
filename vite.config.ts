@@ -10,6 +10,21 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss()],
+    build: {
+      rolldownOptions: {
+        output: {
+          // Bibliothèques tierces à part : bundle principal sous 500 ko et meilleur cache navigateur
+          // (elles changent rarement, contrairement au code de l'application).
+          codeSplitting: {
+            groups: [
+              { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
+              { name: 'charts', test: /node_modules[\\/](chart\.js|react-chartjs-2|@kurkle)[\\/]/ },
+              { name: 'vendor', test: /node_modules[\\/]/ },
+            ],
+          },
+        },
+      },
+    },
     server: {
       port: 5173,
       proxy: {
@@ -25,6 +40,10 @@ export default defineConfig(({ mode }) => {
       globals: true,
       setupFiles: './src/tests/setup.ts',
       maxWorkers: 1,
+      // Les rendus jsdom sont lents sur un poste chargé (compilation Maven en parallèle, etc.) :
+      // 5 s par défaut provoquaient des échecs aléatoires par dépassement de délai.
+      testTimeout: 20000,
+      hookTimeout: 20000,
     },
   };
 });

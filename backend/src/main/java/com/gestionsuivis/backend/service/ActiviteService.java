@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -94,6 +95,7 @@ public class ActiviteService {
         }
         verifierProjetOuvert(projet.getId());
         ProjetService.verifierDates(requete.startDate(), requete.dueDate());
+        verifierDatesDansProjet(projet, requete.startDate(), requete.dueDate());
 
         Activite activite = new Activite();
         activite.setProjet(projet);
@@ -125,7 +127,7 @@ public class ActiviteService {
         // S3 : verrou du projet avant toute lecture de ses données (le projet de l'activité n'est
         // encore qu'une référence non chargée) et avant le recalcul de l'avancement.
         UUID projetId = activite.getProjet().getId();
-        verrouillerProjet(projetId, () -> new RessourceIntrouvableException("Projet", projetId));
+        Projet projet = verrouillerProjet(projetId, () -> new RessourceIntrouvableException("Projet", projetId));
         boolean gestionnaire = controle.peutGererActivite(u, activite);
         if (!gestionnaire) {
             if (!controle.estResponsableActivite(u, activite)) {
@@ -143,6 +145,11 @@ public class ActiviteService {
         LocalDate echeance = requete.efface("dueDate") ? null
                 : requete.dueDate() != null ? requete.dueDate() : activite.getDateEcheance();
         ProjetService.verifierDates(debut, echeance);
+        // Seules les dates modifiées sont contrôlées : une activité ancienne déjà hors des dates
+        // du projet reste modifiable (statut, avancement) sans devoir corriger ses dates.
+        verifierDatesDansProjet(projet,
+                Objects.equals(debut, activite.getDateDebut()) ? null : debut,
+                Objects.equals(echeance, activite.getDateEcheance()) ? null : echeance);
 
         // Champs réellement modifiés (noms seulement), pour l'historique.
         List<String> champs = new ArrayList<>();
@@ -258,6 +265,33 @@ public class ActiviteService {
                 .orElseThrow(() -> new RessourceIntrouvableException("Projet", projetId));
         if (statut.estClos()) {
             throw new ConflitMetierException("Impossible d'ajouter une activité à un projet terminé ou archivé.");
+        }
+    }
+
+    private static final DateTimeFormatter FORMAT_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /**
+     * Les dates d'une activité restent comprises dans celles de son projet (début et échéance
+     * du projet, lorsqu'elles sont renseignées). Une date {@code null} n'est pas contrôlée.
+     */
+    static void verifierDatesDansProjet(Projet projet, LocalDate debut, LocalDate echeance) {
+        verifierDateDansProjet(projet, debut, "startDate", "La date de début");
+        verifierDateDansProjet(projet, echeance, "dueDate", "L'échéance");
+    }
+
+    private static void verifierDateDansProjet(Projet projet, LocalDate date, String champ, String libelle) {
+        if (date == null) {
+            return;
+        }
+        LocalDate debutProjet = projet.getDateDebut();
+        LocalDate finProjet = projet.getDateEcheance();
+        if (debutProjet != null && date.isBefore(debutProjet)) {
+            throw new RequeteInvalideException(champ, libelle + " ne peut pas précéder le début du projet ("
+                    + debutProjet.format(FORMAT_DATE) + ").");
+        }
+        if (finProjet != null && date.isAfter(finProjet)) {
+            throw new RequeteInvalideException(champ, libelle + " ne peut pas dépasser l'échéance du projet ("
+                    + finProjet.format(FORMAT_DATE) + ").");
         }
     }
 

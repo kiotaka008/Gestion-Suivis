@@ -228,6 +228,71 @@ describe('ActivitiesPage', () => {
     await user.click(await screen.findByText('Saisie'));
     expect(screen.getByTestId('emplacement')).toHaveTextContent('/activities/a1');
   });
+
+  it('création : le formulaire appelle le service et ajoute l’activité à la liste', async () => {
+    connecter('manager', 'moi');
+    vi.mocked(activityService.listAll).mockResolvedValue([]);
+    vi.mocked(projectService.listAll).mockResolvedValue([leProjet]);
+    const nouvelle = activite('a2', 'TEST CRUD temporaire', 'p1');
+    vi.mocked(activityService.create).mockResolvedValue(nouvelle);
+    const user = userEvent.setup();
+    rendre(<ActivitiesPage />);
+
+    await user.click(await screen.findByRole('button', { name: 'Nouvelle activité' }));
+    await focusInitial();
+    await user.type(screen.getByLabelText("Titre de l'activité"), nouvelle.title);
+    await user.click(screen.getByRole('button', { name: "Créer l'activité" }));
+
+    expect(activityService.create).toHaveBeenCalledWith(expect.objectContaining({
+      title: nouvelle.title,
+      projectId: 'p1',
+    }));
+    expect(await screen.findByText(nouvelle.title)).toBeInTheDocument();
+  });
+
+  it('modification : le formulaire appelle le service et actualise la liste', async () => {
+    connecter('manager', 'moi');
+    const initiale = activite('a1', 'TEST CRUD à modifier', 'p1');
+    const modifiee = { ...initiale, title: 'TEST CRUD modifié' };
+    vi.mocked(activityService.listAll).mockResolvedValue([initiale]);
+    vi.mocked(projectService.listAll).mockResolvedValue([leProjet]);
+    vi.mocked(activityService.update).mockResolvedValue(modifiee);
+    const user = userEvent.setup();
+    rendre(<ActivitiesPage />);
+
+    await user.click(await screen.findByLabelText('Vue cartes'));
+    await user.click(screen.getByLabelText("Actions de l'activité"));
+    await user.click(screen.getByRole('menuitem', { name: 'Modifier' }));
+    await focusInitial();
+    const titre = screen.getByLabelText("Titre de l'activité");
+    await user.clear(titre);
+    await user.type(titre, modifiee.title);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    expect(activityService.update).toHaveBeenCalledWith('a1', expect.objectContaining({ title: modifiee.title }));
+    expect(await screen.findByText(modifiee.title)).toBeInTheDocument();
+    expect(screen.queryByText(initiale.title)).not.toBeInTheDocument();
+  });
+
+  it('suppression : la confirmation appelle le service et retire l’activité', async () => {
+    connecter('manager', 'moi');
+    const cible = activite('a1', 'TEST CRUD à supprimer', 'p1');
+    vi.mocked(activityService.listAll).mockResolvedValue([cible]);
+    vi.mocked(projectService.listAll).mockResolvedValue([leProjet]);
+    vi.mocked(activityService.remove).mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    rendre(<ActivitiesPage />);
+
+    await user.click(await screen.findByLabelText('Vue cartes'));
+    await user.click(screen.getByLabelText("Actions de l'activité"));
+    await user.click(screen.getByRole('menuitem', { name: 'Supprimer' }));
+    const dialogue = screen.getByRole('dialog');
+    expect(within(dialogue).getByText(`L'activité "${cible.title}" sera définitivement supprimée.`)).toBeInTheDocument();
+    await user.click(within(dialogue).getByRole('button', { name: 'Supprimer' }));
+
+    expect(activityService.remove).toHaveBeenCalledWith(cible.id);
+    await waitFor(() => expect(screen.queryByText(cible.title)).not.toBeInTheDocument());
+  });
 });
 
 // Projet terminé ou archivé : activités en lecture seule (AUD-012, le backend refuse avec 409).
