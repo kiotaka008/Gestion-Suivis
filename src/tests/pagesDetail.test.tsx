@@ -1,15 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { Emplacement } from './Emplacement';
 import { ProjectDetailPage } from '../pages/ProjectDetailPage';
 import { ActivityDetailPage } from '../pages/ActivityDetailPage';
-import { ActivitiesPage } from '../pages/ActivitiesPage';
 import { projectService } from '../services/projectService';
 import { activityService } from '../services/activityService';
 import { userService } from '../services/userService';
-import { ApiError } from '../services/ApiError';
 import { activite, connecter, focusInitial, page, projet, rendre, utilisateur } from './aide';
 import type { HistoryEvent } from '../types/models';
 

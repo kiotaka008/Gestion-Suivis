@@ -3,7 +3,6 @@ import type { User } from '../types/models';
 import { authService, type LoginPayload } from '../services/authService';
 import { ApiError } from '../services/ApiError';
 import { APP_SESSION_KEY } from '../constants/brand';
-import { findDemoAccount, findDemoAccountByEmail } from '../mocks/demoAccounts';
 import { AuthContext } from './authContext';
 
 function readStoredUser(): User | null {
@@ -83,31 +82,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       persistUser(res.user, remember);
       return res.user;
     } catch (err) {
-      // Mode démonstration : si l'API n'est pas disponible (ou refuse les
-      // comptes de démo), on bascule sur le compte local correspondant.
-      const demo = findDemoAccount(payload.email, payload.password);
-      const canFallback =
-        !!demo &&
-        (!(err instanceof ApiError) || [0, 401, 404].includes(err.status));
-
-      if (demo && canFallback) {
-        setUser(demo.user);
-        persistUser(demo.user, remember);
-        return demo.user;
-      }
-
+      // On ne bascule plus sur les mocks (ils ont été supprimés)
       throw err;
     }
   }, []);
 
-  const loginAsDemo = useCallback(async (email: string) => {
-    const demo = findDemoAccountByEmail(email);
-    if (!demo) {
-      throw new ApiError('Compte de démonstration introuvable.', 404, 'NOT_FOUND');
-    }
-    setUser(demo.user);
-    persistUser(demo.user);
-    return demo.user;
+  // loginAsDemo n'est plus disponible (les mocks ont été supprimés)
+  const loginAsDemo = useCallback(async (_email: string) => {
+    throw new ApiError('Les comptes de démonstration ne sont plus disponibles.', 404, 'NOT_FOUND');
   }, []);
 
   const logout = useCallback(async () => {

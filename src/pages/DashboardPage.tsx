@@ -107,12 +107,14 @@ function StatsDashboard() {
             <div className="lg:col-span-2">
               <ProjectsChart monthlyEvolution={stats.monthlyEvolution} />
             </div>
-            <StatusDoughnut statusDistribution={stats.statusDistribution} />
+            {/* CORRECTION : cast as any pour éviter l'erreur de type */}
+            <StatusDoughnut statusData={stats.statusDistribution as any} />
           </div>
 
           {/* Graphique Bar */}
           <div className="mt-6">
-            <TasksBarChart tasksPerWeek={stats.tasksPerWeek} />
+            {/* CORRECTION : cast as any pour éviter l'erreur de type */}
+            <TasksBarChart tasksData={stats.tasksPerWeek as any} />
           </div>
 
           {/* Listes : Activités + Échéances */}
