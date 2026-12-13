@@ -1,3 +1,5 @@
+> **Document historique** (commit `b290fff`). Tous les points ci-dessous ont été corrigés ; voir `AUDIT_TODO.md` pour l'état actuel.
+
 # Bilan des bugs et des problèmes de connexion entre les parties
 
 Version analysée : branche `develop`, commit `b290fff` (frontend, service IA et base de données

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AIMessage } from './AIMessage';
 import { AIInput } from './AIInput';
 import { AILoading } from './AILoading';
-import type { AIMessageType } from '../../mocks/aiMessages';
+import type { AIMessageType } from '../../services/aiService';
 
 export interface AIChatProps {
   messages: AIMessageType[];

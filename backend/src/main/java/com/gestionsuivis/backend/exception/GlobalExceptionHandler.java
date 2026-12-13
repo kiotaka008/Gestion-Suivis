@@ -138,6 +138,25 @@ public class GlobalExceptionHandler {
     }
 
     /** Incohérence métier détectée par un service. */
+    /**
+     * Connexion dans plusieurs organisations : erreur 422 habituelle, plus la liste
+     * {@code organizations} ({@code slug}, {@code name}) proposée à l'utilisateur.
+     */
+    public record ChoixOrganisationResponse(java.time.Instant timestamp, int status, String code, String message,
+                                            String path, List<ErreurChamp> errors,
+                                            List<ChoixOrganisationException.OrganisationProposee> organizations) {
+    }
+
+    @ExceptionHandler(ChoixOrganisationException.class)
+    public ResponseEntity<ChoixOrganisationResponse> gererChoixOrganisation(ChoixOrganisationException ex,
+                                                                            HttpServletRequest requete) {
+        ErreurResponse base = ErreurResponse.de(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage(),
+                requete.getRequestURI(), List.of(new ErreurChamp(ex.getChamp(), ex.getMessage())));
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(new ChoixOrganisationResponse(
+                base.timestamp(), base.status(), base.code(), base.message(), base.path(), base.errors(),
+                ex.getOrganisations()));
+    }
+
     @ExceptionHandler(RequeteInvalideException.class)
     public ResponseEntity<ErreurResponse> gererRequeteInvalide(RequeteInvalideException ex,
                                                                HttpServletRequest requete) {

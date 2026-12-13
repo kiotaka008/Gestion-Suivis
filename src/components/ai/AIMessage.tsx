@@ -1,6 +1,6 @@
 import { Bot, User } from 'lucide-react';
 import { cn } from '../../utils/cn';
-import type { AIMessageType } from '../../mocks/aiMessages';
+import type { AIMessageType } from '../../services/aiService';
 
 function formatContent(content: string) {
   const lines = content.split('\n');

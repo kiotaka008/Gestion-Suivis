@@ -49,13 +49,15 @@ async def chat(request: ChatRequest) -> ChatResponse:
         user_id=request.user_id,
     )
 
-    for msg in request.messages:
-        if msg.role == MessageRole.USER:
-            conv_service.add_message(
-                conversation_id=conversation.id,
-                role="user",
-                content=msg.content,
-            )
+    # Le client renvoie l'historique complet à chaque appel : seule la dernière question
+    # est nouvelle. Enregistrer tous les messages dupliquerait l'historique à chaque tour.
+    dernier = request.messages[-1]
+    if dernier.role == MessageRole.USER:
+        conv_service.add_message(
+            conversation_id=conversation.id,
+            role="user",
+            content=dernier.content,
+        )
 
     llm = get_llm_service()
 

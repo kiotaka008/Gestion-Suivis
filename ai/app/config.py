@@ -24,7 +24,7 @@ class Settings(BaseSettings):
 
     # ─── Groq ─────────────────────────────────────────────
     groq_api_key: str = Field(default="", min_length=0)
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
 
     # ─── Gemini (gardé pour compatibilité) ─────────────────
     gemini_api_key: str = Field(default="", min_length=0)

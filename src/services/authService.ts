@@ -14,6 +14,7 @@ export interface AuthConfig {
   registrationEnabled: boolean;
   companySignupEnabled: boolean;
   passwordResetEnabled: boolean;
+  aiAssistantEnabled?: boolean;
 }
 
 export interface RegisterCompanyPayload {

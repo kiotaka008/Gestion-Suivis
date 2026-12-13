@@ -6,7 +6,7 @@ Service IA interne pour la plateforme Gestion Suivis.
 
 
 
-Ce micro-service expose des endpoints REST permettant d'utiliser les capacités d'un LLM (Groq, modèle llama-3.3-70b-versatile) pour :
+Ce micro-service expose des endpoints REST permettant d'utiliser les capacités d'un LLM (Groq, modèle openai/gpt-oss-120b) pour :
 
 
 

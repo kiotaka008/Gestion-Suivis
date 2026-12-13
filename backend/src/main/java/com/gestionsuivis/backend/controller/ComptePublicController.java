@@ -63,9 +63,11 @@ public class ComptePublicController {
     /** Ce que l'écran de connexion peut proposer. */
     @GetMapping("/config")
     public Map<String, Object> configuration() {
+        var parametres = organisations.parametres();
         return Map.of("registrationEnabled", securite.inscriptionOuverte(),
-                "companySignupEnabled", organisations.parametres().isInscriptionEntreprise(),
-                "passwordResetEnabled", emails.estActif());
+                "companySignupEnabled", parametres.isInscriptionEntreprise(),
+                "passwordResetEnabled", emails.estActif(),
+                "aiAssistantEnabled", parametres.isAssistantIa());
     }
 
     /** 202 dans tous les cas : la réponse ne dit pas si un compte existe. */

@@ -10,6 +10,7 @@ import com.gestionsuivis.backend.entity.Role;
 import com.gestionsuivis.backend.entity.StatutOrganisation;
 import com.gestionsuivis.backend.entity.Utilisateur;
 import com.gestionsuivis.backend.exception.AccesInterditException;
+import com.gestionsuivis.backend.exception.ChoixOrganisationException;
 import com.gestionsuivis.backend.exception.ConflitMetierException;
 import com.gestionsuivis.backend.exception.IdentifiantsInvalidesException;
 import com.gestionsuivis.backend.exception.MessagesErreur;
@@ -30,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -93,8 +95,12 @@ public class AuthService {
             throw new IdentifiantsInvalidesException();
         }
         if (valides.size() > 1) {
-            throw new RequeteInvalideException("organization",
-                    "Ce compte existe dans plusieurs organisations : précisez l'organisation.");
+            // Mot de passe déjà vérifié : la liste n'est donnée qu'au titulaire des comptes.
+            List<UUID> ids = valides.stream().map(Utilisateur::getOrganisationId).toList();
+            throw new ChoixOrganisationException(organisations.findAllById(ids).stream()
+                    .sorted(Comparator.comparing(Organisation::getNom, String.CASE_INSENSITIVE_ORDER))
+                    .map(o -> new ChoixOrganisationException.OrganisationProposee(o.getSlug(), o.getNom()))
+                    .toList());
         }
         return finaliserConnexion(valides.getFirst(), "login", MessagesErreur.IDENTIFIANTS_INVALIDES,
                 requete.longue());

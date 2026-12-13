@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, Link } from 'react-router-dom';
 import { Mail, Lock, ArrowRight, Shield, Building2 } from 'lucide-react';
 import { Input } from '../components/ui/Input';
+import { Select } from '../components/ui/Select';
 import { Checkbox } from '../components/ui/Checkbox';
 import { Alert } from '../components/ui/Alert';
 import { Spinner } from '../components/ui/Spinner';
@@ -32,6 +33,21 @@ function FeatureChip({ icon, title, subtitle }: { icon: React.ReactNode; title: 
   );
 }
 
+interface OrganisationProposee {
+  slug: string;
+  name: string;
+}
+
+/** Liste `organizations` de la réponse 422 de connexion (vide si absente ou mal formée). */
+function organisationsProposees(corps: unknown): OrganisationProposee[] {
+  const liste = (corps as { organizations?: unknown } | null | undefined)?.organizations;
+  if (!Array.isArray(liste)) return [];
+  return liste.filter(
+    (o): o is OrganisationProposee =>
+      !!o && typeof (o as OrganisationProposee).slug === 'string' && typeof (o as OrganisationProposee).name === 'string'
+  );
+}
+
 export function LoginPage() {
   const { login, isAuthenticated, isLoading, user } = useAuth();
   const location = useLocation();
@@ -45,11 +61,21 @@ export function LoginPage() {
   // Affiché seulement si l'email existe dans plusieurs organisations (réponse 422 sur « organization »).
   const [organization, setOrganization] = useState('');
   const [needsOrganization, setNeedsOrganization] = useState(false);
-  const gererErreur = (err: unknown) => {
-    if (err instanceof ApiError && err.validation?.some((v) => v.field === 'organization')) {
+  // Organisations du compte, fournies par le backend après vérification du mot de passe.
+  const [organizationChoices, setOrganizationChoices] = useState<OrganisationProposee[]>([]);
+  /** Renvoie vrai si l'erreur demande de choisir une organisation. */
+  const gererErreur = (err: unknown): boolean => {
+    const choixRequis = err instanceof ApiError && !!err.validation?.some((v) => v.field === 'organization');
+    if (choixRequis) {
       setNeedsOrganization(true);
+      const choix = organisationsProposees(err.raw);
+      setOrganizationChoices(choix);
+      if (choix.length > 0 && !choix.some((o) => o.slug === organization)) {
+        setOrganization('');
+      }
     }
     setError(err instanceof ApiError ? err.message : 'Une erreur est survenue.');
+    return choixRequis;
   };
 
   if (isLoading) {
@@ -72,8 +98,8 @@ export function LoginPage() {
       await login({ email: email.trim(), password, organization: organization.trim() || undefined, remember });
       // La redirection suit la mise à jour de l'utilisateur (voir isAuthenticated ci-dessus).
     } catch (err) {
-      gererErreur(err);
-      setPassword('');
+      // Choix d'organisation : le mot de passe est conservé pour ne pas avoir à le retaper.
+      if (!gererErreur(err)) setPassword('');
     } finally {
       setIsSubmitting(false);
     }
@@ -200,7 +226,20 @@ export function LoginPage() {
                 required
               />
 
-              {needsOrganization && (
+              {needsOrganization && organizationChoices.length > 0 && (
+                <Select
+                  label="Organisation"
+                  name="organization"
+                  value={organization}
+                  onChange={(e) => setOrganization(e.target.value)}
+                  required
+                  options={[
+                    { value: '', label: 'Choisissez votre organisation' },
+                    ...organizationChoices.map((o) => ({ value: o.slug, label: o.name })),
+                  ]}
+                />
+              )}
+              {needsOrganization && organizationChoices.length === 0 && (
                 <Input
                   label="Organisation"
                   name="organization"
@@ -213,7 +252,9 @@ export function LoginPage() {
               )}
               {needsOrganization && (
                 <p className="-mt-3 text-xs text-slate-500 dark:text-slate-400">
-                  Ce compte existe dans plusieurs organisations : indiquez l'identifiant de la vôtre.
+                  {organizationChoices.length > 0
+                    ? 'Ce compte existe dans plusieurs organisations : choisissez la vôtre.'
+                    : "Ce compte existe dans plusieurs organisations : indiquez l'identifiant de la vôtre."}
                 </p>
               )}
 

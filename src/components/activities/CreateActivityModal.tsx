@@ -12,6 +12,7 @@ import {
   champsModifies,
   normaliser,
 } from '../../utils/modifications';
+import { erreurDatesHorsProjet } from '../../utils/datesProjet';
 
 export interface CreateActivityModalProps {
   isOpen: boolean;
@@ -109,6 +110,8 @@ export function CreateActivityModal({
   // Les projets peuvent arriver après l'ouverture de la page : premier projet ouvert par défaut.
   const projetChoisi = form.projectId || defaultProjectId || projetsOuverts[0]?.id || '';
   const avecResponsable = !trackOnly && !!assignees && assignees.length > 0;
+  // Les dates de l'activité doivent rester dans celles de son projet.
+  const projetDeLActivite = projects.find((p) => p.id === (isEdit ? activity?.projectId : projetChoisi));
 
   const handleClose = () => {
     if (isSubmitting) return;
@@ -189,6 +192,16 @@ export function CreateActivityModal({
       }
       if (form.startDate && form.dueDate && form.dueDate < form.startDate) {
         setError("L'échéance doit être postérieure ou égale à la date de début.");
+        return;
+      }
+      // Même règle que le backend : seules les dates saisies ou modifiées sont contrôlées.
+      const horsProjet = erreurDatesHorsProjet(
+        projetDeLActivite,
+        form.startDate && form.startDate !== reference.startDate ? form.startDate : '',
+        form.dueDate && form.dueDate !== reference.dueDate ? form.dueDate : ''
+      );
+      if (horsProjet) {
+        setError(horsProjet);
         return;
       }
     }
@@ -409,11 +422,15 @@ export function CreateActivityModal({
                 value={form.startDate}
                 onChange={(e) => setForm({ ...form, startDate: e.target.value })}
                 readOnly={verrouille}
+                min={projetDeLActivite?.startDate?.slice(0, 10)}
+                max={projetDeLActivite?.dueDate?.slice(0, 10)}
               />
               <Input
                 label="Échéance"
                 name="dueDate"
                 type="date"
+                min={projetDeLActivite?.startDate?.slice(0, 10)}
+                max={projetDeLActivite?.dueDate?.slice(0, 10)}
                 value={form.dueDate}
                 onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
                 readOnly={verrouille}
