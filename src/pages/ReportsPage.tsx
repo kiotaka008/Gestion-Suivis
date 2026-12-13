@@ -22,12 +22,11 @@ function pourcentage(valeur?: number | null) {
 
 export function ReportsPage() {
   const [period, setPeriod] = useState<ReportPeriod>('6m');
-  // On retire le type Report (qui n'existe pas) et on met "any" 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [report, setReport] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Bilan recalculé par le backend à chaque changement de période.
   useEffect(() => {
     let annule = false;
     reportService
@@ -69,7 +68,6 @@ export function ReportsPage() {
 
       {isLoading ? (
         <div className="mt-6 space-y-6">
-          {/* Skeleton KPIs */}
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="rounded-xl border border-border bg-surface p-6">
@@ -78,13 +76,11 @@ export function ReportsPage() {
               </div>
             ))}
           </div>
-          {/* Skeleton Graphiques */}
           <Skeleton className="h-80 w-full rounded-xl" />
           <div className="grid gap-6 lg:grid-cols-2">
             <Skeleton className="h-80 w-full rounded-xl" />
             <Skeleton className="h-80 w-full rounded-xl" />
           </div>
-          {/* Skeleton Tableau */}
           <SkeletonTable rows={4} cols={3} />
         </div>
       ) : report ? (

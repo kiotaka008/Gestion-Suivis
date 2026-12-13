@@ -147,7 +147,7 @@ export function AIAssistantPage() {
       try {
         const jsonData = JSON.parse(textData);
         finalContent = jsonData.summary || jsonData.message || textData;
-      } catch (e) {
+      } catch {
         console.warn("La réponse n'est pas du JSON valide");
       }
       
@@ -206,7 +206,7 @@ export function AIAssistantPage() {
       try {
         const jsonData = JSON.parse(textData);
         finalContent = jsonData.analysis || jsonData.message || textData;
-      } catch (e) {
+      } catch {
         console.warn("La réponse n'est pas du JSON valide");
       }
       

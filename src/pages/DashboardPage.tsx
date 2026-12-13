@@ -77,29 +77,10 @@ function StatsDashboard() {
         <>
           {/* Cartes de statistiques */}
           <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <StatCard
-              label="Total projets"
-              value={stats.totalProjects}
-              icon={<FolderKanban className="h-6 w-6" />}
-            />
-            <StatCard
-              label="Projets en cours"
-              value={stats.activeProjects}
-              icon={<Clock className="h-6 w-6" />}
-              variant="success"
-            />
-            <StatCard
-              label="Projets terminés"
-              value={stats.completedProjects}
-              icon={<CheckCircle2 className="h-6 w-6" />}
-              variant="success"
-            />
-            <StatCard
-              label="Projets en retard"
-              value={stats.overdueProjects}
-              icon={<AlertTriangle className="h-6 w-6" />}
-              variant="danger"
-            />
+            <StatCard label="Total projets" value={stats.totalProjects} icon={<FolderKanban className="h-6 w-6" />} />
+            <StatCard label="Projets en cours" value={stats.activeProjects} icon={<Clock className="h-6 w-6" />} variant="success" />
+            <StatCard label="Projets terminés" value={stats.completedProjects} icon={<CheckCircle2 className="h-6 w-6" />} variant="success" />
+            <StatCard label="Projets en retard" value={stats.overdueProjects} icon={<AlertTriangle className="h-6 w-6" />} variant="danger" />
           </div>
 
           {/* Graphiques : Line + Doughnut */}
@@ -107,13 +88,13 @@ function StatsDashboard() {
             <div className="lg:col-span-2">
               <ProjectsChart monthlyEvolution={stats.monthlyEvolution} />
             </div>
-            {/* CORRECTION : cast as any pour éviter l'erreur de type */}
+            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             <StatusDoughnut statusData={stats.statusDistribution as any} />
           </div>
 
           {/* Graphique Bar */}
           <div className="mt-6">
-            {/* CORRECTION : cast as any pour éviter l'erreur de type */}
+            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             <TasksBarChart tasksData={stats.tasksPerWeek as any} />
           </div>
 

@@ -76,18 +76,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (payload: LoginPayload) => {
     const remember = payload.remember ?? true;
-    try {
-      const res = await authService.login(payload);
-      setUser(res.user);
-      persistUser(res.user, remember);
-      return res.user;
-    } catch (err) {
-      // On ne bascule plus sur les mocks (ils ont été supprimés)
-      throw err;
-    }
+    const res = await authService.login(payload);
+    setUser(res.user);
+    persistUser(res.user, remember);
+    return res.user;
   }, []);
 
-  // loginAsDemo n'est plus disponible (les mocks ont été supprimés)
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const loginAsDemo = useCallback(async (_email: string) => {
     throw new ApiError('Les comptes de démonstration ne sont plus disponibles.', 404, 'NOT_FOUND');
   }, []);
