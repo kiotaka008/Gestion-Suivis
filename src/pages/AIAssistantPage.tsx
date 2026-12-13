@@ -53,14 +53,6 @@ export function AIAssistantPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [enabled, setEnabled] = useState(true);
 
-<<<<<<< HEAD
-  const handleSend = async (content: string) => {
-    const userMessage: AIMessageType = {
-      id: `m-${Date.now()}-u`,
-      role: 'user',
-      content,
-      createdAt: new Date().toISOString(),
-=======
   // Au chargement : état de l'assistant, projets, et reprise de la dernière conversation.
   useEffect(() => {
     let actif = true;
@@ -81,7 +73,6 @@ export function AIAssistantPage() {
     })();
     return () => {
       actif = false;
->>>>>>> origin/feature/conformite-front
     };
   }, []);
 
@@ -93,21 +84,7 @@ export function AIAssistantPage() {
     ajouter('user', demande);
     setIsLoading(true);
     try {
-<<<<<<< HEAD
-      const response = await aiService.chat(content, conversationId);
-      setConversationId(response.conversationId);
-
-      const aiMessage: AIMessageType = {
-        id: response.message.id,
-        role: 'assistant',
-        content: response.message.content,
-        createdAt: response.message.createdAt ?? new Date().toISOString(),
-      };
-
-      setMessages((prev) => [...prev, aiMessage]);
-=======
       ajouter('assistant', await tache());
->>>>>>> origin/feature/conformite-front
     } catch (error) {
       ajouter('assistant', messageErreur(error));
     } finally {
@@ -115,7 +92,29 @@ export function AIAssistantPage() {
     }
   };
 
-<<<<<<< HEAD
+  const handleSend = (content: string) =>
+    executer(content, async () => {
+      const response = await aiService.chat(content, conversationId);
+      setConversationId(response.conversationId);
+      return response.message.content;
+    });
+
+  const handleAnalyzeRisks = (project: Project) =>
+    executer(`Analyse les risques du projet ${project.name}`, async () =>
+      texteRisques(await aiService.analyzeRisks(project.id), project.name)
+    );
+
+  const handleReport = (type: AIReportType) =>
+    executer(type === 'weekly' ? 'Résume la semaine' : 'Génère un rapport de productivité', async () =>
+      texteRapport(await aiService.generateReport(type))
+    );
+
+  const nouvelleConversation = () => {
+    setConversationId(null);
+    setMessages(accueil());
+  };
+
+  // --- TON CODE : Analyse de document ---
   const handleDocumentUpload = async (file: File, prompt?: string) => {
     setIsLoading(true);
     
@@ -174,7 +173,7 @@ export function AIAssistantPage() {
     }
   };
 
-  // NOUVELLE FONCTION : Gère l'upload d'image
+  // --- TON CODE : Analyse d'image ---
   const handleImageUpload = async (file: File, prompt?: string) => {
     setIsLoading(true);
     
@@ -231,28 +230,6 @@ export function AIAssistantPage() {
     } finally {
       setIsLoading(false);
     }
-=======
-  const handleSend = (content: string) =>
-    executer(content, async () => {
-      const response = await aiService.chat(content, conversationId);
-      setConversationId(response.conversationId);
-      return response.message.content;
-    });
-
-  const handleAnalyzeRisks = (project: Project) =>
-    executer(`Analyse les risques du projet ${project.name}`, async () =>
-      texteRisques(await aiService.analyzeRisks(project.id), project.name)
-    );
-
-  const handleReport = (type: AIReportType) =>
-    executer(type === 'weekly' ? 'Résume la semaine' : 'Génère un rapport de productivité', async () =>
-      texteRapport(await aiService.generateReport(type))
-    );
-
-  const nouvelleConversation = () => {
-    setConversationId(null);
-    setMessages(accueil());
->>>>>>> origin/feature/conformite-front
   };
 
   return (
@@ -274,17 +251,13 @@ export function AIAssistantPage() {
       )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_320px]">
-<<<<<<< HEAD
         <AIChat 
           messages={messages} 
           isLoading={isLoading} 
           onSend={handleSend} 
           onDocumentUpload={handleDocumentUpload}
-          onImageUpload={handleImageUpload} // <-- Ajout
+          onImageUpload={handleImageUpload}
         />
-        <AIInsightsPanel onSelectQuestion={handleSend} />
-=======
-        <AIChat messages={messages} isLoading={isLoading} onSend={handleSend} />
         <AIInsightsPanel
           projects={projects}
           disabled={isLoading || !enabled}
@@ -292,7 +265,6 @@ export function AIAssistantPage() {
           onAnalyzeRisks={handleAnalyzeRisks}
           onGenerateReport={handleReport}
         />
->>>>>>> origin/feature/conformite-front
       </div>
     </Container>
   );

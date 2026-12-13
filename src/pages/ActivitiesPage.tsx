@@ -4,10 +4,8 @@ import { Container } from '../components/ui/Container';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
-import { ProgressBar } from '../components/ui/ProgressBar';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
-import { SkeletonTable } from '../components/ui/SkeletonTable';
 import {
   Table,
   TableBody,
@@ -17,28 +15,19 @@ import {
   TableRow,
 } from '../components/ui/Table';
 import { ActivitiesFilters, type ViewMode } from '../components/activities/ActivitiesFilters';
-import { ActivityCard } from '../components/activities/ActivityCard';
 import { CreateActivityModal } from '../components/activities/CreateActivityModal';
+import { SkeletonTable } from '../components/ui/SkeletonTable';
 import { useAuth } from '../hooks/useAuth';
-import type { Activity, ActivityStatus, Priority } from '../types/models';
-import { mockActivities } from '../mocks/activities';
-import { mockProjects } from '../mocks/projects';
+import { activityService } from '../services/activityService';
+import { projectService } from '../services/projectService';
+import type { Activity, Priority, Project } from '../types/models';
 
-function getStatusVariant(status: ActivityStatus) {
-  switch (status) {
-    case 'done': return 'success' as const;
-    case 'in_progress': return 'info' as const;
-    case 'blocked': return 'danger' as const;
+function getPriorityVariant(priority: Priority) {
+  switch (priority) {
+    case 'urgent': return 'danger' as const;
+    case 'high': return 'warning' as const;
+    case 'medium': return 'info' as const;
     default: return 'muted' as const;
-  }
-}
-
-function getStatusLabel(status: ActivityStatus) {
-  switch (status) {
-    case 'done': return 'Terminé';
-    case 'in_progress': return 'En cours';
-    case 'blocked': return 'Bloqué';
-    default: return 'À faire';
   }
 }
 
@@ -54,26 +43,12 @@ function getPriorityLabel(priority: Priority) {
 export function ActivitiesPage() {
   const { user } = useAuth();
   const isMember = user?.role === 'member';
-
-  const visibleProjects = useMemo(
-    () =>
-      isMember
-        ? mockProjects.filter(
-            (project) =>
-              project.ownerId === user?.id || project.memberIds.includes(user?.id ?? '')
-          )
-        : mockProjects,
-    [isMember, user?.id]
-  );
-
-  const visibleProjectIds = useMemo(
-    () => new Set(visibleProjects.map((project) => project.id)),
-    [visibleProjects]
-  );
-
+  
   const [activities, setActivities] = useState<Activity[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  // États pour les filtres (maintenant alignés sur le composant ActivitiesFilters)
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [priority, setPriority] = useState('all');
@@ -86,29 +61,31 @@ export function ActivitiesPage() {
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setActivities(
-        isMember
-          ? mockActivities.filter((activity) => visibleProjectIds.has(activity.projectId))
-          : mockActivities
-      );
-      setIsLoading(false);
-    }, 800);
-    return () => clearTimeout(timer);
-  }, [isMember, visibleProjectIds]);
+    let actif = true;
+    Promise.all([
+      activityService.listAll(),
+      projectService.listAll()
+    ]).then(([activitiesData, projectsData]) => {
+      if (actif) {
+        setActivities(activitiesData);
+        setProjects(projectsData);
+      }
+    }).catch((err) => console.error("Erreur chargement", err))
+      .finally(() => { if (actif) setIsLoading(false); });
+    return () => { actif = false; };
+  }, []);
 
   const filtered = useMemo(() => {
     let result = [...activities];
+    
     if (search.trim()) {
       const q = search.toLowerCase();
-      result = result.filter(
-        (a) => a.title.toLowerCase().includes(q) || a.description?.toLowerCase().includes(q)
-      );
+      result = result.filter((a) => a.title.toLowerCase().includes(q));
     }
     if (status !== 'all') result = result.filter((a) => a.status === status);
     if (priority !== 'all') result = result.filter((a) => a.priority === priority);
     if (projectId !== 'all') result = result.filter((a) => a.projectId === projectId);
-
+    
     switch (sort) {
       case 'oldest':
         result.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
@@ -117,7 +94,7 @@ export function ActivitiesPage() {
         result.sort((a, b) => a.title.localeCompare(b.title));
         break;
       case 'progress':
-        result.sort((a, b) => b.progress - a.progress);
+        result.sort((a, b) => (b.progress || 0) - (a.progress || 0));
         break;
       case 'dueDate':
         result.sort((a, b) => {
@@ -126,105 +103,114 @@ export function ActivitiesPage() {
           return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
         });
         break;
-      default:
+      default: // recent
         result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     }
     return result;
   }, [activities, search, status, priority, projectId, sort]);
 
-  const findProjectName = (id: string) => mockProjects.find((p) => p.id === id)?.name ?? 'Projet inconnu';
-
-  const handleCreate = (data: Partial<Activity>) => {
-    const newActivity: Activity = {
-      id: `a-${Date.now()}`,
-      title: data.title ?? 'Sans titre',
-      description: data.description,
-      projectId: data.projectId ?? mockProjects[0].id,
-      status: data.status ?? 'todo',
-      priority: data.priority ?? 'medium',
-      progress: 0,
-      dueDate: data.dueDate,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    setActivities((prev) => [newActivity, ...prev]);
+  const handleCreate = async (data: Partial<Activity>) => {
+    try {
+      const newActivity = await activityService.create(data);
+      setActivities((prev) => [newActivity, ...prev]);
+      setIsCreateOpen(false);
+    } catch (error) {
+      console.error("Erreur création activité", error);
+    }
   };
 
   const handleDeleteConfirm = async () => {
     if (!deleteTarget) return;
     setIsDeleting(true);
-    await new Promise((r) => setTimeout(r, 400));
-    setActivities((prev) => prev.filter((a) => a.id !== deleteTarget.id));
-    setIsDeleting(false);
-    setDeleteTarget(null);
+    try {
+      const response = await fetch(`/api/activities/${deleteTarget.id}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error("Erreur lors de la suppression");
+      setActivities((prev) => prev.filter((a) => a.id !== deleteTarget.id));
+    } catch (error) {
+      console.error("Erreur suppression activité", error);
+    } finally {
+      setIsDeleting(false);
+      setDeleteTarget(null);
+    }
   };
 
   return (
     <Container className="py-6">
       <PageHeader
-        title={isMember ? 'Mes tâches' : 'Activités'}
-        description={
-          isMember
-            ? 'Les tâches liées aux projets auxquels vous participez.'
-            : 'Toutes les activités de vos projets.'
-        }
+        title="Activités"
+        description="Suivez les tâches et activités de vos projets."
         actions={
           <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setIsCreateOpen(true)}>
-            {isMember ? 'Nouvelle tâche' : 'Nouvelle activité'}
+            Nouvelle activité
           </Button>
         }
       />
 
       <div className="mt-6">
         <ActivitiesFilters
-          search={search} onSearchChange={setSearch}
-          status={status} onStatusChange={setStatus}
-          priority={priority} onPriorityChange={setPriority}
-          projectId={projectId} onProjectChange={setProjectId}
-          sort={sort} onSortChange={setSort}
-          view={view} onViewChange={setView}
-          projects={visibleProjects}
+          search={search}
+          onSearchChange={setSearch}
+          status={status}
+          onStatusChange={setStatus}
+          priority={priority}
+          onPriorityChange={setPriority}
+          projectId={projectId}
+          onProjectChange={setProjectId}
+          sort={sort}
+          onSortChange={setSort}
+          view={view}
+          onViewChange={setView}
+          projects={projects}
         />
       </div>
 
       <div className="mt-6">
         {isLoading ? (
-          <SkeletonTable rows={5} cols={6} />
+          <SkeletonTable rows={6} cols={5} />
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={<ClipboardList className="h-6 w-6" />}
             title="Aucune activité trouvée"
             description="Ajustez vos filtres ou créez une nouvelle activité."
-            action={<Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setIsCreateOpen(true)}>Créer une activité</Button>}
+            action={
+              <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setIsCreateOpen(true)}>
+                Créer une activité
+              </Button>
+            }
           />
         ) : view === 'table' ? (
           <div className="overflow-x-auto rounded-lg border border-border bg-surface">
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableHeader>Activité</TableHeader>
+                  <TableHeader>Titre</TableHeader>
                   <TableHeader>Projet</TableHeader>
-                  <TableHeader>Progression</TableHeader>
                   <TableHeader>Statut</TableHeader>
                   <TableHeader>Priorité</TableHeader>
                   <TableHeader>Échéance</TableHeader>
+                  <TableHeader>Actions</TableHeader>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {filtered.map((activity) => (
                   <TableRow key={activity.id}>
                     <TableCell><p className="font-medium text-foreground">{activity.title}</p></TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{findProjectName(activity.projectId)}</TableCell>
-                    <TableCell className="w-48">
-                      <div className="flex items-center gap-2">
-                        <ProgressBar value={activity.progress} className="min-w-[4rem]" variant={activity.progress === 100 ? 'success' : activity.progress < 40 ? 'danger' : 'default'} />
-                        <span className="w-10 shrink-0 text-xs text-muted-foreground">{activity.progress}%</span>
-                      </div>
+                    <TableCell>{projects.find(p => p.id === activity.projectId)?.name || '—'}</TableCell>
+                    <TableCell><Badge variant="info">{activity.status}</Badge></TableCell>
+                    <TableCell>
+                      <Badge variant={getPriorityVariant(activity.priority)}>
+                        {getPriorityLabel(activity.priority)}
+                      </Badge>
                     </TableCell>
-                    <TableCell><Badge variant={getStatusVariant(activity.status)}>{getStatusLabel(activity.status)}</Badge></TableCell>
-                    <TableCell><Badge variant="muted">{getPriorityLabel(activity.priority)}</Badge></TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {activity.dueDate ? new Date(activity.dueDate).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                      {activity.dueDate ? new Date(activity.dueDate).toLocaleDateString('fr-FR') : '—'}
+                    </TableCell>
+                    <TableCell>
+                      {!isMember && (
+                        <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(activity)}>
+                          Supprimer
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -233,15 +219,33 @@ export function ActivitiesPage() {
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {/* Vue cartes simplifiée */}
             {filtered.map((activity) => (
-              <ActivityCard key={activity.id} activity={activity} projectName={findProjectName(activity.projectId)} onDelete={(a) => setDeleteTarget(a)} />
+              <div key={activity.id} className="rounded-lg border border-border bg-surface p-4">
+                <h3 className="font-medium">{activity.title}</h3>
+                <p className="text-sm text-muted-foreground">{activity.status}</p>
+              </div>
             ))}
           </div>
         )}
       </div>
 
-      <CreateActivityModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} onCreate={handleCreate} projects={visibleProjects} />
-      <ConfirmDialog isOpen={!!deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={handleDeleteConfirm} title="Supprimer l'activité ?" description={`L'activité "${deleteTarget?.title}" sera définitivement supprimée.`} confirmLabel="Supprimer" isLoading={isDeleting} />
+      <CreateActivityModal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onCreate={handleCreate}
+        projects={projects}
+      />
+
+      <ConfirmDialog
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteConfirm}
+        title="Supprimer l'activité ?"
+        description={`L'activité "${deleteTarget?.title}" sera définitivement supprimée.`}
+        confirmLabel="Supprimer"
+        isLoading={isDeleting}
+      />
     </Container>
   );
 }
