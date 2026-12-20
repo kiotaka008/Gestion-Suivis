@@ -79,26 +79,38 @@ public class ReinitialisationService {
 
     void traiterDemande(String saisie) {
         String email = saisie.trim().toLowerCase(Locale.ROOT);
+        int comptesTrouves = 0;
         for (Organisation organisation : organisations.findAll()) {
             if (organisation.getStatut() == StatutOrganisation.SUSPENDUE) {
                 continue;
             }
-            executeur.lire(organisation.getId(), () -> utilisateurs.findByEmailIgnoreCase(email))
-                    .filter(Utilisateur::isActif)
-                    .ifPresent(compte -> {
-                        String lien = creerLien(compte, DUREE_REINITIALISATION);
-                        emails.envoyerMaintenant(compte.getEmail(), "Réinitialisation de votre mot de passe", """
-                                Bonjour %s,
+            try {
+                var trouve = executeur.lire(organisation.getId(), () -> utilisateurs.findByEmailIgnoreCase(email))
+                        .filter(Utilisateur::isActif);
+                if (trouve.isPresent()) {
+                    comptesTrouves++;
+                    Utilisateur compte = trouve.get();
+                    String lien = creerLien(compte, DUREE_REINITIALISATION);
+                    emails.envoyerMaintenant(compte.getEmail(), "Réinitialisation de votre mot de passe", """
+                            Bonjour %s,
 
-                                Une réinitialisation du mot de passe de votre compte « %s » a été demandée.
-                                Choisissez un nouveau mot de passe avec ce lien, valable 30 minutes :
+                            Une réinitialisation du mot de passe de votre compte « %s » a été demandée.
+                            Choisissez un nouveau mot de passe avec ce lien, valable 30 minutes :
 
-                                %s
+                            %s
 
-                                Si vous n'êtes pas à l'origine de cette demande, ignorez cet email :
-                                votre mot de passe reste inchangé.
-                                """.formatted(compte.getNom(), organisation.getNom(), lien));
-                    });
+                            Si vous n'êtes pas à l'origine de cette demande, ignorez cet email :
+                            votre mot de passe reste inchangé.
+                            """.formatted(compte.getNom(), organisation.getNom(), lien));
+                }
+            } catch (RuntimeException e) {
+                log.error("Erreur lors du traitement de la demande de réinitialisation pour l'organisation {} ({})",
+                        organisation.getId(), ServiceEmail.masquerEmail(email), e);
+            }
+        }
+        if (comptesTrouves == 0) {
+            log.info("Demande de réinitialisation ignorée : aucun compte actif trouvé pour {}",
+                    ServiceEmail.masquerEmail(email));
         }
     }
 
