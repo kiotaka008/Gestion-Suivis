@@ -196,7 +196,7 @@ export function LoginPage() {
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Accédez à votre espace de travail.</p>
 
             {error && (
-              <Alert variant="danger" className="mt-4">
+              <Alert variant="danger" className="mt-4 !border-[#D62935]/30 !bg-[#D62935]/10 !text-[#D62935]">
                 {error}
               </Alert>
             )}
