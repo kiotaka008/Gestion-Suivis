@@ -22,7 +22,7 @@ interface LocationState {
 function FeatureChip({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) {
   return (
     <div className="flex items-center gap-3">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-indigo-400/40 bg-indigo-500/20 text-white backdrop-blur-sm">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#8BB9D9]/40 bg-[#8BB9D9]/20 text-white backdrop-blur-sm">
         {icon}
       </div>
       <div className="flex flex-col leading-tight">
@@ -80,7 +80,7 @@ export function LoginPage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0a0a1a]">
+      <div className="flex min-h-screen items-center justify-center bg-[#031A31]">
         <Spinner size="lg" />
       </div>
     );
@@ -106,7 +106,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen bg-[#0a0a1a]">
+    <div className="relative flex min-h-screen bg-[#031A31]">
       {/* COLONNE GAUCHE */}
       <div className="relative hidden flex-1 lg:block">
         <img src={arriere} alt="" className="absolute inset-0 h-full w-full object-cover" aria-hidden="true" />
@@ -127,7 +127,7 @@ export function LoginPage() {
           <div className="max-w-xl">
             <h1 className="text-5xl font-bold leading-[1.1] tracking-tight text-white xl:text-6xl">
               Une meilleure façon<br />
-              de gérer <span className="bg-gradient-to-r from-indigo-400 to-blue-400 bg-clip-text text-transparent">vos projets</span>.
+              de gérer <span className="bg-gradient-to-r from-[#8BB9D9] to-white bg-clip-text text-transparent">vos projets</span>.
             </h1>
             <p className="mt-5 max-w-md text-base leading-relaxed text-white/70">
               Centralisez vos projets, vos activités et vos équipes dans une seule plateforme.
@@ -176,14 +176,14 @@ export function LoginPage() {
       {/* COLONNE DROITE */}
       <div className="flex w-full items-center justify-center bg-[#f5f5fa] p-6 lg:w-[560px] lg:p-12 dark:bg-slate-950">
         <div className="relative w-full max-w-md">
-          <div className="absolute -left-3 top-0 h-16 w-1.5 rounded-full bg-gradient-to-b from-indigo-500 to-purple-500" />
+          <div className="absolute -left-3 top-0 h-16 w-1.5 rounded-full bg-gradient-to-b from-[#8BB9D9] to-[#031A31]" />
 
           <div className="relative rounded-2xl bg-white p-8 shadow-xl shadow-slate-200/50 dark:bg-slate-900 dark:shadow-slate-900/50">
             <div className="absolute right-3 top-3">
               <ThemeToggle />
             </div>
 
-            <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 shadow-lg shadow-indigo-500/30">
+            <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-[#8BB9D9] to-[#031A31] shadow-lg shadow-[#031A31]/20">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
                 <rect x="3" y="3" width="7" height="7" rx="1.5" />
                 <rect x="14" y="3" width="7" height="7" rx="1.5" />
@@ -264,7 +264,7 @@ export function LoginPage() {
                   checked={remember}
                   onChange={(e) => setRemember(e.target.checked)}
                 />
-                <Link to={ROUTES.FORGOT_PASSWORD} className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+                <Link to={ROUTES.FORGOT_PASSWORD} className="text-sm font-medium text-[#031A31] hover:underline dark:text-[#8BB9D9]">
                   Mot de passe oublié ?
                 </Link>
               </div>
@@ -272,7 +272,7 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-blue-600 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:from-indigo-600 hover:to-blue-700 disabled:opacity-60"
+                className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#031A31] text-sm font-semibold text-white shadow-lg shadow-[#031A31]/20 transition-all hover:bg-[#0A2B4A] disabled:opacity-60"
               >
                 {isSubmitting ? (
                   <Spinner size="sm" className="text-white" />
@@ -287,7 +287,7 @@ export function LoginPage() {
 
             <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
               Pas encore de compte ?{' '}
-              <Link to={ROUTES.REGISTER} className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+              <Link to={ROUTES.REGISTER} className="font-semibold text-[#031A31] hover:underline dark:text-[#8BB9D9]">
                 Créer un compte
               </Link>
             </p>
