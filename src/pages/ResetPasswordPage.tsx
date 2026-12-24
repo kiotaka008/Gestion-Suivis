@@ -1,5 +1,5 @@
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Lock, ShieldCheck } from 'lucide-react';
 import { Input } from '../components/ui/Input';
@@ -21,10 +21,8 @@ export function ResetPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
 
-  // Retire le jeton de la barre d'adresse et de l'historique.
-  useEffect(() => {
-    window.history.replaceState(window.history.state, '', window.location.pathname);
-  }, []);
+  // Conserve le fragment jusqu'au succès pour permettre l'actualisation et une nouvelle tentative.
+  // Aucun stockage persistant : le serveur reste responsable de l'expiration et de l'usage unique.
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -40,6 +38,8 @@ export function ResetPasswordPage() {
     setIsSending(true);
     try {
       await authService.resetPassword(token, password);
+      // Le jeton n'est plus utile après confirmation du serveur.
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
       setDone(true);
     } catch (err) {
       setError(messageErreur(err));

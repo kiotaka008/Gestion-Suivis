@@ -47,16 +47,48 @@ describe('Mot de passe oublié', () => {
 });
 
 describe('Nouveau mot de passe', () => {
-  it("lit le jeton du lien, le retire de l'adresse et l'envoie", async () => {
+  it("conserve le jeton jusqu’au succès, l’envoie puis le retire de l’adresse", async () => {
     window.history.replaceState(null, '', '/reset-password#token=jeton-recu');
     const user = userEvent.setup();
     rendre(<ResetPasswordPage />);
-    expect(window.location.hash).toBe('');
+    expect(window.location.hash).toBe('#token=jeton-recu');
     await user.type(screen.getByLabelText('Nouveau mot de passe'), 'Nouveau12345');
     await user.type(screen.getByLabelText('Confirmer le mot de passe'), 'Nouveau12345');
     await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
     expect(authService.resetPassword).toHaveBeenCalledWith('jeton-recu', 'Nouveau12345');
     expect(await screen.findByText(/Votre mot de passe est enregistré/)).toBeInTheDocument();
+    expect(window.location.hash).toBe('');
+  });
+
+  it('conserve le lien lors du remontage de la page avant envoi', async () => {
+    window.history.replaceState(null, '', '/reset-password#token=jeton-recu');
+    const first = rendre(<ResetPasswordPage />);
+    first.unmount();
+    const user = userEvent.setup();
+    rendre(<ResetPasswordPage />);
+    expect(screen.queryByText(/Ce lien est incomplet/)).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Nouveau mot de passe'), 'Nouveau12345');
+    await user.type(screen.getByLabelText('Confirmer le mot de passe'), 'Nouveau12345');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
+    expect(authService.resetPassword).toHaveBeenCalledWith('jeton-recu', 'Nouveau12345');
+    expect(await screen.findByText(/Votre mot de passe est enregistré/)).toBeInTheDocument();
+  });
+
+  it('conserve le jeton après une erreur serveur et permet de réessayer', async () => {
+    window.history.replaceState(null, '', '/reset-password#token=jeton-recu');
+    vi.mocked(authService.resetPassword).mockRejectedValueOnce(new ApiError('Serveur indisponible.', 503, 'SERVER_ERROR'));
+    const user = userEvent.setup();
+    rendre(<ResetPasswordPage />);
+    await user.type(screen.getByLabelText('Nouveau mot de passe'), 'Nouveau12345');
+    await user.type(screen.getByLabelText('Confirmer le mot de passe'), 'Nouveau12345');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
+    expect(await screen.findByText('Serveur indisponible.')).toBeInTheDocument();
+    expect(window.location.hash).toBe('#token=jeton-recu');
+    expect(screen.queryByText(/Votre mot de passe est enregistré/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
+    expect(authService.resetPassword).toHaveBeenNthCalledWith(2, 'jeton-recu', 'Nouveau12345');
+    expect(await screen.findByText(/Votre mot de passe est enregistré/)).toBeInTheDocument();
+    expect(window.location.hash).toBe('');
   });
 
   it('mots de passe différents : aucune requête', async () => {
