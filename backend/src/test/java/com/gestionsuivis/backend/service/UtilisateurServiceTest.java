@@ -53,10 +53,11 @@ class UtilisateurServiceTest {
     private final NotificationRepository notifications = mock(NotificationRepository.class);
     private final UtilisateurCourant courant = mock(UtilisateurCourant.class);
     private final AuditService audit = mock(AuditService.class);
+    private final ServiceEmailsEquipe emailsEquipe = mock(ServiceEmailsEquipe.class);
     private final OrganisationRepository organisations = mock(OrganisationRepository.class);
     private final BCryptPasswordEncoder encodeur = new BCryptPasswordEncoder(4);
     private final UtilisateurService service = new UtilisateurService(utilisateurs, projets, activites, conversations,
-            notifications, encodeur, new UtilisateurMapper(), new ControleAcces(projets, activites), courant, audit,
+            notifications, encodeur, new UtilisateurMapper(), new ControleAcces(projets, activites), courant, audit, emailsEquipe,
             organisations);
 
     private final Utilisateur admin = Donnees.utilisateur("Admin", Role.ADMIN);
@@ -152,6 +153,7 @@ class UtilisateurServiceTest {
         assertThat(enregistre.getValue().getNom()).isEqualTo("Nouveau");
         assertThat(enregistre.getValue().getMotDePasseHash()).isNotEqualTo("MotDePasse123");
         assertThat(encodeur.matches("MotDePasse123", enregistre.getValue().getMotDePasseHash())).isTrue();
+        verify(emailsEquipe).inviter(enregistre.getValue());
         assertThat(cree.isActive()).isTrue();
         assertThat(cree.role()).isEqualTo(Role.MANAGER);
         verify(audit).journaliser(admin.getId(), "created", AuditService.UTILISATEUR, cree.id());
@@ -164,6 +166,16 @@ class UtilisateurServiceTest {
         assertThatThrownBy(() -> service.creer(new CreerUtilisateurRequest("X", "Pris@exemple.com",
                 Role.EMPLOYE, "MotDePasse123", true)))
                 .isInstanceOf(ConflitMetierException.class).hasMessage("Cet email est déjà utilisé.");
+    }
+
+    @Test
+    void creation_membreDeclencheAussiLInvitation() {
+        connecter(admin);
+        service.creer(new CreerUtilisateurRequest("Membre", "membre@exemple.com",
+                Role.EMPLOYE, "MotDePasse123", true));
+        ArgumentCaptor<Utilisateur> compte = ArgumentCaptor.forClass(Utilisateur.class);
+        verify(emailsEquipe).inviter(compte.capture());
+        assertThat(compte.getValue().getRole()).isEqualTo(Role.EMPLOYE);
     }
 
     // ---------------------------------------------------------------- modification

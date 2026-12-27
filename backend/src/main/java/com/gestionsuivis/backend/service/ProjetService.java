@@ -58,6 +58,7 @@ public class ProjetService {
     private final UtilisateurCourant utilisateurCourant;
     private final NotificationService notifications;
     private final AuditService audit;
+    private final ServiceEmailsEquipe emailsEquipe;
     private final Clock horloge;
 
     @Transactional(readOnly = true)
@@ -104,6 +105,7 @@ public class ProjetService {
         audit.journaliser(u.id(), "created", AuditService.PROJET, enregistre.getId());
         log.info("Projet {} créé par {}", enregistre.getId(), u.id());
         notifierMembres(enregistre, nouveauxMembres, u.id());
+        emailsEquipe.affecter(enregistre, chef, true);
         if (!chef.getId().equals(u.id())) {
             notifications.notifier(chef, u.id(), TypeNotification.PROJET, "Nouveau projet",
                     "Vous êtes chef du projet « " + enregistre.getNom() + " ».");
@@ -261,6 +263,7 @@ public class ProjetService {
         projet.membre(projet.getChefDeProjet().getId()).ifPresent(m -> m.setRole(RoleMembreProjet.MEMBRE));
         projet.setChefDeProjet(chef);
         projet.ajouterMembre(chef, RoleMembreProjet.PROPRIETAIRE);
+        emailsEquipe.affecter(projet, chef, true);
         notifications.notifier(chef, auteurId, TypeNotification.PROJET, "Chef de projet",
                 "Vous êtes désormais chef du projet « " + projet.getNom() + " ».");
     }
@@ -289,6 +292,7 @@ public class ProjetService {
 
     private void notifierMembres(Projet projet, Collection<Utilisateur> membres, UUID auteurId) {
         for (Utilisateur membre : membres) {
+            emailsEquipe.affecter(projet, membre, false);
             notifications.notifier(membre, auteurId, TypeNotification.PROJET, "Ajout à un projet",
                     "Vous avez été ajouté au projet « " + projet.getNom() + " ».");
         }

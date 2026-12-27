@@ -47,9 +47,10 @@ class ProjetServiceTest {
     private final UtilisateurRepository utilisateurs = mock(UtilisateurRepository.class);
     private final UtilisateurCourant courant = mock(UtilisateurCourant.class);
     private final NotificationService notifications = mock(NotificationService.class);
+    private final ServiceEmailsEquipe emailsEquipe = mock(ServiceEmailsEquipe.class);
     private final ProjetService service = new ProjetService(projets, activites, utilisateurs,
             new ProjetMapper(new UtilisateurMapper()), new ControleAcces(projets, activites), courant, notifications,
-            mock(AuditService.class), Clock.systemUTC());
+            mock(AuditService.class), emailsEquipe, Clock.systemUTC());
 
     private final Utilisateur admin = Donnees.utilisateur("Admin", Role.ADMIN);
     private final Utilisateur manager = Donnees.utilisateur("Manager", Role.MANAGER);
@@ -125,6 +126,7 @@ class ProjetServiceTest {
         ProjetResponse reponse = service.modifier(projet.getId(), new ModifierProjetRequest(
                 null, null, null, null, null, null, employe.getId(), null));
 
+        verify(emailsEquipe).affecter(projet, employe, true);
         assertThat(reponse.ownerId()).isEqualTo(employe.getId());
         assertThat(projet.membre(employe.getId())).get()
                 .satisfies(m -> assertThat(m.getRole()).isEqualTo(RoleMembreProjet.PROPRIETAIRE));
@@ -196,6 +198,49 @@ class ProjetServiceTest {
         verify(activites, never()).findByProjetId(any());
         verify(activites, never()).deleteAll(any());
         verify(projets, never()).delete(any(Projet.class));
+    }
+
+    @Test
+    void creation_envoiePourLeResponsableEtChaqueNouveauMembre() {
+        when(courant.obtenir()).thenReturn(Donnees.connecte(admin));
+        service.creer(requete(manager.getId(), List.of(employe.getId(), employe.getId(), manager.getId())));
+        verify(emailsEquipe).affecter(any(Projet.class), org.mockito.ArgumentMatchers.eq(manager), org.mockito.ArgumentMatchers.eq(true));
+        verify(emailsEquipe).affecter(any(Projet.class), org.mockito.ArgumentMatchers.eq(employe), org.mockito.ArgumentMatchers.eq(false));
+        verify(emailsEquipe, never()).affecter(any(Projet.class), org.mockito.ArgumentMatchers.eq(manager), org.mockito.ArgumentMatchers.eq(false));
+    }
+
+    @Test
+    void ajoutMembre_deuxAppelsUnSeulEmailEtNotification() {
+        Projet projet = Donnees.projet("Interne", manager);
+        when(projets.findById(projet.getId())).thenReturn(Optional.of(projet));
+        when(courant.obtenir()).thenReturn(Donnees.connecte(admin));
+        service.ajouterMembre(projet.getId(), employe.getId());
+        service.ajouterMembre(projet.getId(), employe.getId());
+        verify(emailsEquipe).affecter(projet, employe, false);
+        verify(notifications).notifier(org.mockito.ArgumentMatchers.eq(employe), org.mockito.ArgumentMatchers.eq(admin.getId()),
+                org.mockito.ArgumentMatchers.eq(com.gestionsuivis.backend.entity.TypeNotification.PROJET), any(String.class), any(String.class));
+    }
+
+    @Test
+    void remplacementMembres_envoieUniquementAuxNouveaux() {
+        Projet projet = Donnees.projet("Interne", manager);
+        projet.ajouterMembre(admin, RoleMembreProjet.MEMBRE);
+        when(projets.findById(projet.getId())).thenReturn(Optional.of(projet));
+        when(courant.obtenir()).thenReturn(Donnees.connecte(admin));
+        service.modifier(projet.getId(), new ModifierProjetRequest(null, null, null, null,
+                null, null, null, List.of(admin.getId(), employe.getId())));
+        verify(emailsEquipe).affecter(projet, employe, false);
+        verify(emailsEquipe, never()).affecter(projet, admin, false);
+    }
+
+    @Test
+    void memeResponsable_aucunNouvelEmail() {
+        Projet projet = Donnees.projet("Interne", manager);
+        when(projets.findById(projet.getId())).thenReturn(Optional.of(projet));
+        when(courant.obtenir()).thenReturn(Donnees.connecte(admin));
+        service.modifier(projet.getId(), new ModifierProjetRequest(null, null, null, null,
+                null, null, manager.getId(), null));
+        org.mockito.Mockito.verifyNoInteractions(emailsEquipe);
     }
 
     private static CreerProjetRequest requete(UUID chefId, List<UUID> membres) {

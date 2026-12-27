@@ -54,6 +54,7 @@ public class UtilisateurService {
     private final ControleAcces controle;
     private final UtilisateurCourant utilisateurCourant;
     private final AuditService audit;
+    private final ServiceEmailsEquipe emailsEquipe;
     /** Verrou de l'organisation : garantie d'au moins un administrateur actif (AUD-002, S5). */
     private final OrganisationRepository organisations;
 
@@ -97,6 +98,7 @@ public class UtilisateurService {
         Utilisateur enregistre = utilisateurs.saveAndFlush(utilisateur);
         audit.journaliser(u.id(), "created", AuditService.UTILISATEUR, enregistre.getId());
         log.info("Utilisateur {} créé avec le rôle {}", enregistre.getId(), enregistre.getRole());
+        emailsEquipe.inviter(enregistre);
         return mapper.versDto(enregistre);
     }
 
