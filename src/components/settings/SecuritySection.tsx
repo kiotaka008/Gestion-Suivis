@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { Lock, Smartphone, Shield } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/Card';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { Alert } from '../ui/Alert';
-import { Badge } from '../ui/Badge';
 import { authService } from '../../services/authService';
 import { ApiError } from '../../services/ApiError';
 
@@ -104,34 +103,6 @@ export function SecuritySection() {
               </Button>
             </div>
           </form>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Shield className="h-5 w-5" />
-            Authentification à deux facteurs
-          </CardTitle>
-          <CardDescription>
-            Ajoutez une couche de sécurité supplémentaire à votre compte.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <Smartphone className="h-5 w-5 text-muted-foreground" />
-              <div>
-                <p className="text-sm font-medium text-foreground">
-                  Application d'authentification
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Utilisez une app comme Google Authenticator.
-                </p>
-              </div>
-            </div>
-            <Badge variant="muted">Bientôt disponible</Badge>
-          </div>
         </CardContent>
       </Card>
     </div>

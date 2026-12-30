@@ -57,6 +57,7 @@ public class ProjetService {
     private final ControleAcces controle;
     private final UtilisateurCourant utilisateurCourant;
     private final NotificationService notifications;
+    private final ServiceEmailsEquipe emailsEquipe;
     private final AuditService audit;
     private final Clock horloge;
 
@@ -107,6 +108,7 @@ public class ProjetService {
         if (!chef.getId().equals(u.id())) {
             notifications.notifier(chef, u.id(), TypeNotification.PROJET, "Nouveau projet",
                     "Vous êtes chef du projet « " + enregistre.getNom() + " ».");
+            emailsEquipe.affecter(enregistre, chef, true);
         }
         return versDto(enregistre);
     }
@@ -263,6 +265,7 @@ public class ProjetService {
         projet.ajouterMembre(chef, RoleMembreProjet.PROPRIETAIRE);
         notifications.notifier(chef, auteurId, TypeNotification.PROJET, "Chef de projet",
                 "Vous êtes désormais chef du projet « " + projet.getNom() + " ».");
+        emailsEquipe.affecter(projet, chef, true);
     }
 
     private Utilisateur utilisateurActifPourChamp(UUID id, String champ) {
@@ -291,6 +294,9 @@ public class ProjetService {
         for (Utilisateur membre : membres) {
             notifications.notifier(membre, auteurId, TypeNotification.PROJET, "Ajout à un projet",
                     "Vous avez été ajouté au projet « " + projet.getNom() + " ».");
+            if (!membre.getId().equals(auteurId)) {
+                emailsEquipe.affecter(projet, membre, false);
+            }
         }
     }
 

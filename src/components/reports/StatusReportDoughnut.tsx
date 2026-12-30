@@ -19,8 +19,8 @@ export function StatusReportDoughnut({ data: reportsStatusDistribution }: { data
     datasets: [
       {
         data: reportsStatusDistribution.data,
-        backgroundColor: [colors.info, colors.success, colors.warning, colors.danger, '#94a3b8'],
-        borderColor: isDark ? '#1e293b' : '#ffffff',
+        backgroundColor: [colors.info, colors.success, colors.warning, colors.danger, colors.neutral],
+        borderColor: colors.surface,
         borderWidth: 3,
         hoverOffset: 8,
       },
@@ -43,7 +43,7 @@ export function StatusReportDoughnut({ data: reportsStatusDistribution }: { data
         },
       },
       tooltip: {
-        backgroundColor: isDark ? '#1e293b' : '#ffffff',
+        backgroundColor: colors.surface,
         titleColor: colors.textStrong,
         bodyColor: colors.text,
         borderColor: colors.grid,

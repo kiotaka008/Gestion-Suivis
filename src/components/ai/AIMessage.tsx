@@ -39,7 +39,7 @@ export function AIMessage({ message }: AIMessageProps) {
         className={cn(
           'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
           isUser
-            ? 'bg-primary text-white'
+            ? 'bg-primary text-primary-foreground'
             : 'bg-primary/10 text-primary'
         )}
       >
@@ -50,7 +50,7 @@ export function AIMessage({ message }: AIMessageProps) {
         className={cn(
           'max-w-[80%] rounded-lg border px-4 py-3',
           isUser
-            ? 'border-primary bg-primary text-white'
+            ? 'border-primary bg-primary text-primary-foreground'
             : 'border-border bg-surface text-foreground'
         )}
       >

@@ -40,7 +40,11 @@ public record SecuriteProperties(
 
     public static final int LONGUEUR_MIN_SECRET = 32;
     public static final Duration DUREE_PAR_DEFAUT = Duration.ofMinutes(60);
-    public static final List<String> ORIGINES_PAR_DEFAUT = List.of("http://localhost:5173", "http://localhost:3000");
+    public static final List<String> ORIGINES_PAR_DEFAUT = List.of(
+            "http://localhost:5173",
+            "http://localhost:3000",
+            "http://127.0.0.1:5173",
+            "http://127.0.0.1:3000");
 
     private static final Logger LOG = LoggerFactory.getLogger(SecuriteProperties.class);
 

@@ -121,7 +121,7 @@ export function ActivitiesFilters({
               className={cn(
                 'flex h-9 w-9 items-center justify-center rounded transition-colors',
                 view === 'table'
-                  ? 'bg-primary text-white'
+                  ? 'bg-accent text-brand-navy'
                   : 'text-muted-foreground hover:bg-muted'
               )}
             >
@@ -133,7 +133,7 @@ export function ActivitiesFilters({
               className={cn(
                 'flex h-9 w-9 items-center justify-center rounded transition-colors',
                 view === 'cards'
-                  ? 'bg-primary text-white'
+                  ? 'bg-accent text-brand-navy'
                   : 'text-muted-foreground hover:bg-muted'
               )}
             >

@@ -18,12 +18,12 @@ import arriere from '../assets/arriere.png';
 function FeatureChip({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) {
   return (
     <div className="flex items-center gap-3">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-indigo-400/40 bg-indigo-500/20 text-white backdrop-blur-sm">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-blue/40 bg-brand-blue/15 text-brand-blue backdrop-blur-sm">
         {icon}
       </div>
       <div className="flex flex-col leading-tight">
         <span className="text-sm font-semibold text-white">{title}</span>
-        <span className="text-sm font-semibold text-white">{subtitle}</span>
+        <span className="text-sm text-white/75">{subtitle}</span>
       </div>
     </div>
   );
@@ -70,7 +70,7 @@ export function RegisterPage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0a0a1a]">
+      <div className="flex min-h-screen items-center justify-center bg-brand-navy">
         <Spinner size="lg" />
       </div>
     );
@@ -135,7 +135,7 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen bg-[#0a0a1a]">
+    <div className="relative flex min-h-screen bg-brand-navy">
       <div className="relative hidden flex-1 lg:block">
         <img src={arriere} alt="" className="absolute inset-0 h-full w-full object-cover" aria-hidden="true" />
         <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent" aria-hidden="true" />
@@ -155,7 +155,7 @@ export function RegisterPage() {
           <div className="max-w-xl">
             <h1 className="text-5xl font-bold leading-[1.1] tracking-tight text-white xl:text-6xl">
               Lancez votre espace<br />
-              <span className="bg-gradient-to-r from-indigo-400 to-blue-400 bg-clip-text text-transparent">entreprise</span>.
+              <span className="bg-gradient-to-r from-brand-blue to-white bg-clip-text text-transparent">entreprise</span>.
             </h1>
             <p className="mt-5 max-w-md text-base leading-relaxed text-white/70">
               Créez votre organisation, invitez vos équipes et pilotez tous vos projets.
@@ -201,17 +201,17 @@ export function RegisterPage() {
         </div>
       </div>
 
-      <div className="flex w-full items-center justify-center bg-[#f5f5fa] p-6 lg:w-[560px] lg:p-12 dark:bg-slate-950">
+      <div className="flex w-full items-center justify-center bg-background p-5 sm:p-8 lg:w-[560px] lg:p-12">
         <div className="relative w-full max-w-md">
-          <div className="absolute -left-3 top-0 h-16 w-1.5 rounded-full bg-gradient-to-b from-indigo-500 to-purple-500" />
+          <div className="absolute -left-3 top-0 h-16 w-1.5 rounded-full bg-brand-blue" />
 
-          <div className="relative rounded-2xl bg-white p-8 shadow-xl shadow-slate-200/50 dark:bg-slate-900 dark:shadow-slate-900/50">
+          <div className="relative rounded-2xl bg-surface p-6 shadow-xl shadow-brand-navy/5 ring-1 ring-border sm:p-8">
             <div className="absolute right-3 top-3">
               <ThemeToggle />
             </div>
 
-            <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 shadow-lg shadow-indigo-500/30">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
+            <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-blue/20 text-brand-navy dark:text-brand-blue">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <rect x="3" y="3" width="7" height="7" rx="1.5" />
                 <rect x="14" y="3" width="7" height="7" rx="1.5" />
                 <rect x="3" y="14" width="7" height="7" rx="1.5" />
@@ -219,8 +219,8 @@ export function RegisterPage() {
               </svg>
             </div>
 
-            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">Créer un compte</h2>
-            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Commencez gratuitement, aucune carte requise.</p>
+            <h2 className="text-3xl font-bold tracking-tight text-foreground">Créer un compte</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Commencez gratuitement, aucune carte requise.</p>
 
             {error && (
               <Alert variant="danger" className="mt-4">
@@ -244,8 +244,8 @@ export function RegisterPage() {
                     onClick={() => setMode(m)}
                     className={
                       mode === m
-                        ? 'rounded-lg border border-indigo-500 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
-                        : 'rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-400'
+                        ? 'rounded-lg border border-primary bg-primary/10 px-3 py-2 text-sm font-semibold text-primary'
+                        : 'rounded-lg border border-border bg-surface px-3 py-2 text-sm text-muted-foreground hover:bg-muted'
                     }
                   >
                     {m === 'create' ? 'Créer mon entreprise' : 'Rejoindre une équipe'}
@@ -254,7 +254,7 @@ export function RegisterPage() {
               </div>
             )}
 
-            <form onSubmit={onSubmit} className="mt-6 space-y-5" noValidate>
+            <form onSubmit={onSubmit} className="mt-6 space-y-5">
               <Input
                 label="Nom complet"
                 name="name"
@@ -313,7 +313,7 @@ export function RegisterPage() {
                     onChange={(e) => setOrganization(e.target.value)}
                     required
                   />
-                  <p className="-mt-3 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="-mt-3 text-xs text-muted-foreground">
                     Identifiant de l'organisation que vous rejoignez (communiqué par votre équipe).
                   </p>
                 </>
@@ -328,7 +328,7 @@ export function RegisterPage() {
               <button
                 type="submit"
                 disabled={isSubmitting || ferme}
-                className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-blue-600 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:from-indigo-600 hover:to-blue-700 disabled:opacity-60"
+                className="group flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-brand-gold-hover bg-brand-gold text-sm font-semibold text-brand-navy shadow-md shadow-brand-navy/15 transition-colors hover:bg-brand-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSubmitting ? (
                   <Spinner size="sm" className="text-white" />
@@ -341,14 +341,14 @@ export function RegisterPage() {
               </button>
             </form>
 
-            <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
+            <p className="mt-6 text-center text-sm text-muted-foreground">
               Déjà un compte ?{' '}
-              <Link to={ROUTES.LOGIN} className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+              <Link to={ROUTES.LOGIN} className="font-semibold text-primary hover:underline">
                 Se connecter
               </Link>
             </p>
 
-            <div className="mt-5 flex items-start justify-center gap-2 text-center text-xs text-slate-400">
+            <div className="mt-5 flex items-start justify-center gap-2 text-center text-xs text-muted-foreground">
               <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>Chaque organisation n'accède qu'à ses propres données.</span>
             </div>

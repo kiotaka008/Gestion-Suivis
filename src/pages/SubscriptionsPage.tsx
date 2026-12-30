@@ -190,7 +190,7 @@ export function SubscriptionsPage() {
             className={plan.popular ? 'relative border-primary/40 shadow-md' : 'relative'}
           >
             {plan.popular && (
-              <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-white">
+              <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-brand-navy">
                 <Sparkles className="h-3 w-3" /> Le plus populaire
               </span>
             )}

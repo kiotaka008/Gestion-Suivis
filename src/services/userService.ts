@@ -6,7 +6,8 @@ export interface CreateUserPayload {
   name: string;
   email: string;
   role: Role;
-  password: string;
+  password?: string;
+  projectId?: string;
   isActive?: boolean;
 }
 

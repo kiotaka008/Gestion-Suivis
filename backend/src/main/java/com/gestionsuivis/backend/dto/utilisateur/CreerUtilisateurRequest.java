@@ -9,10 +9,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.util.UUID;
+
 /**
  * Création d'un utilisateur par un administrateur ({@code POST /api/users}), dans
- * l'organisation de l'administrateur. Correspond à {@code CreateUserModal} du
- * frontend, avec en plus le mot de passe initial (obligatoire).
+ * l'organisation de l'administrateur. Le mot de passe est facultatif : s'il est absent,
+ * un secret aléatoire est généré et le membre choisit son mot de passe via le lien
+ * d'invitation envoyé par email.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record CreerUtilisateurRequest(
@@ -28,16 +31,21 @@ public record CreerUtilisateurRequest(
         @NotNull(message = "Le rôle est obligatoire.")
         Role role,
 
-        @NotBlank(message = "Le mot de passe initial est obligatoire.")
         @OctetsBcrypt
         @Size(min = 8, max = 100, message = "Le mot de passe doit contenir entre 8 et 100 caractères.")
         String password,
 
+        UUID projectId,
+
         @JsonProperty("isActive") Boolean isActive) {
+
+    public CreerUtilisateurRequest(String name, String email, Role role, String password, Boolean isActive) {
+        this(name, email, role, password, null, isActive);
+    }
 
     @Override
     public String toString() {
         return "CreerUtilisateurRequest[name=" + name + ", email=" + email + ", role=" + role
-                + ", password=***, isActive=" + isActive + "]";
+                + ", password=***, projectId=" + projectId + ", isActive=" + isActive + "]";
     }
 }

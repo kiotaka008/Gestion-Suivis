@@ -32,7 +32,7 @@ export function PriorityReportBar({ data: reportsPriorityDistribution }: { data:
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: isDark ? '#1e293b' : '#ffffff',
+        backgroundColor: colors.surface,
         titleColor: colors.textStrong,
         bodyColor: colors.text,
         borderColor: colors.grid,

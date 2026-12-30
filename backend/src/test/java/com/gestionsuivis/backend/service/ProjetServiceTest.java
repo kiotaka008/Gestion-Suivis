@@ -47,9 +47,10 @@ class ProjetServiceTest {
     private final UtilisateurRepository utilisateurs = mock(UtilisateurRepository.class);
     private final UtilisateurCourant courant = mock(UtilisateurCourant.class);
     private final NotificationService notifications = mock(NotificationService.class);
+    private final com.gestionsuivis.backend.service.ServiceEmailsEquipe emailsEquipe = mock(com.gestionsuivis.backend.service.ServiceEmailsEquipe.class);
     private final ProjetService service = new ProjetService(projets, activites, utilisateurs,
             new ProjetMapper(new UtilisateurMapper()), new ControleAcces(projets, activites), courant, notifications,
-            mock(AuditService.class), Clock.systemUTC());
+            emailsEquipe, mock(AuditService.class), Clock.systemUTC());
 
     private final Utilisateur admin = Donnees.utilisateur("Admin", Role.ADMIN);
     private final Utilisateur manager = Donnees.utilisateur("Manager", Role.MANAGER);

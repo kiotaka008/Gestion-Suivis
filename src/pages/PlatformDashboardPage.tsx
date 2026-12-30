@@ -99,7 +99,7 @@ export function PlatformDashboardPage() {
         pointRadius: 3,
         pointHoverRadius: 5,
         pointBackgroundColor: colors.primary,
-        pointBorderColor: '#fff',
+        pointBorderColor: colors.surface,
         pointBorderWidth: 2,
       },
     ],
@@ -111,7 +111,7 @@ export function PlatformDashboardPage() {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: isDark ? '#1e293b' : '#ffffff',
+        backgroundColor: colors.surface,
         titleColor: colors.textStrong,
         bodyColor: colors.text,
         borderColor: colors.grid,

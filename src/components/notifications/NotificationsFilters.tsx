@@ -59,7 +59,7 @@ export function NotificationsFilters({
       >
         Tout marquer comme lu
         {unreadCount > 0 && (
-          <span className="ml-1.5 rounded-full bg-primary px-2 py-0.5 text-xs text-white">
+          <span className="ml-1.5 rounded-full bg-accent px-2 py-0.5 text-xs text-brand-navy">
             {unreadCount}
           </span>
         )}

@@ -11,6 +11,7 @@ import com.gestionsuivis.backend.dto.assistant.RapportIaRequest;
 import com.gestionsuivis.backend.dto.assistant.RapportIaResponse;
 import com.gestionsuivis.backend.dto.ia.SanteServiceIa;
 import com.gestionsuivis.backend.service.ia.AssistantIaService;
+import com.gestionsuivis.backend.service.ia.InformateurIaService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
@@ -37,6 +38,7 @@ import java.util.UUID;
 public class AssistantIaController {
 
     private final AssistantIaService service;
+    private final InformateurIaService informateur;
 
     @PostMapping("/chat")
     public MessageChatResponse discuter(@Valid @RequestBody MessageChatRequest requete) {
@@ -71,6 +73,12 @@ public class AssistantIaController {
     @PostMapping("/reports")
     public RapportIaResponse genererRapport(@Valid @RequestBody RapportIaRequest requete) {
         return service.genererRapport(requete);
+    }
+
+    /** Déclenche une vérification IA des projets en retard / à risque (ADMIN). */
+    @PostMapping("/informateur/verifier")
+    public InformateurIaService.BilanInformateur verifierInformateur() {
+        return informateur.verifierOrganisationCourante();
     }
 
     /** Disponibilité du service IA (ADMIN). */

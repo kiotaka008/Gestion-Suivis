@@ -27,7 +27,7 @@ export function Avatar({ name, src, size = 'md', className, ...props }: AvatarPr
   return (
     <div
       className={cn(
-        'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary font-semibold text-white',
+        'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary font-semibold text-primary-foreground',
         sizes[size],
         className
       )}

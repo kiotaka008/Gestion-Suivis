@@ -1,29 +1,75 @@
 @import "tailwindcss";
 
-@theme {
-  --color-background: #f8fafc;
-  --color-foreground: #0f172a;
-  --color-surface: #ffffff;
-  --color-surface-elevated: #ffffff;
-  --color-border: #e2e8f0;
-  --color-primary: #6366f1;
-  --color-primary-hover: #4f46e5;
-  --color-secondary: #64748b;
-  --color-success: #22c55e;
-  --color-warning: #f59e0b;
-  --color-danger: #ef4444;
-  --color-info: #3b82f6;
-  --color-muted: #f1f5f9;
-  --color-muted-foreground: #64748b;
+@theme inline {
+  --color-brand-navy: var(--color-marine);
+  --color-brand-blue: var(--color-ciel);
+  --color-brand-gold: var(--brand-gold);
+  --color-brand-gold-hover: var(--brand-gold-hover);
+  --color-brand-gold-text: var(--brand-gold-text);
+  --color-brand-gold-light: var(--brand-gold-light);
+  --color-accent: var(--color-ciel);
+  --color-background: var(--color-page);
+  --color-foreground: var(--color-text);
+  --color-surface: var(--color-card);
+  --color-surface-elevated: var(--color-card-elevated);
+  --color-border: var(--color-outline);
+  --color-primary: var(--color-ciel);
+  --color-primary-hover: var(--color-profond);
+  --color-primary-foreground: var(--color-marine);
+  --color-secondary: var(--color-ciel);
+  --color-success: var(--status-success);
+  --color-warning: var(--status-warning);
+  --color-danger: var(--status-danger-text);
+  --color-danger-soft: var(--status-danger-soft);
+  --color-info: var(--color-ciel);
+  --color-muted: var(--color-muted-surface);
+  --color-muted-foreground: var(--color-muted-text);
 
   --radius-sm: 0.25rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
 
   --font-sans: 'Inter', system-ui, sans-serif;
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --color-ciel: #419bd3;
+  --color-cramoisi: #d71927;
+  --color-profond: #1b5378;
+  --color-marine: #0b2f4a;
+  --color-page: #f4f8fb;
+  --color-card: #ffffff;
+  --color-card-elevated: #ffffff;
+  --color-text: #0b2f4a;
+  --brand-gold: #b89858;
+  --brand-gold-hover: #a08048;
+  --brand-gold-text: #70552a;
+  --brand-gold-light: #f0d99a;
+  --color-outline: rgb(11 47 74 / 16%);
+  --color-muted-surface: #eaf3f8;
+  --color-muted-text: #426176;
+  --status-success: #167447;
+  --status-warning: #8a4d0f;
+  --status-danger-text: #d71927;
+  --status-danger-soft: rgb(215 25 39 / 8%);
+  --chart-light-text: #426176;
+  --chart-dark-text: #d1e2ec;
+  --chart-light-text-strong: #0b2f4a;
+  --chart-dark-text-strong: #ffffff;
+  --chart-light-surface: #ffffff;
+  --chart-dark-surface: #1b5378;
+  --chart-light-neutral: #6b8291;
+  --chart-dark-neutral: #abc4d2;
+  --chart-light-grid: rgb(11 47 74 / 10%);
+  --chart-dark-grid: rgb(65 155 211 / 22%);
+  --chart-light-success: #167447;
+  --chart-dark-success: #96edbc;
+  --chart-light-warning: #8a4d0f;
+  --chart-dark-warning: #ffdc80;
+}
 
 @layer base {
   * { border-color: var(--color-border); }
@@ -34,6 +80,15 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    color: var(--color-marine);
+    background: color-mix(in srgb, var(--color-ciel) 45%, white);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ciel);
+    outline-offset: 2px;
   }
 }
 
@@ -53,18 +108,49 @@ html.reduce-motion *::after {
 }
 
 .dark {
-  --color-background: #0f172a;
-  --color-foreground: #f8fafc;
-  --color-surface: #1e293b;
-  --color-surface-elevated: #334155;
-  --color-border: #334155;
-  --color-primary: #818cf8;
-  --color-primary-hover: #6366f1;
-  --color-secondary: #94a3b8;
-  --color-success: #4ade80;
-  --color-warning: #fbbf24;
-  --color-danger: #f87171;
-  --color-info: #60a5fa;
-  --color-muted: #1e293b;
-  --color-muted-foreground: #94a3b8;
+  color-scheme: dark;
+  --color-page: #0b2f4a;
+  --color-card: #1b5378;
+  --color-card-elevated: #1b5378;
+  --color-text: #ffffff;
+  --color-outline: rgb(65 155 211 / 32%);
+  --color-muted-surface: #16445e;
+  --color-muted-text: #d1e2ec;
+  --status-success: #96edbc;
+  --status-warning: #ffdc80;
+  --status-danger-text: #ffc2c7;
+  --status-danger-soft: rgb(215 25 39 / 20%);
+}
+
+.text-primary {
+  color: var(--color-profond);
+}
+
+.text-secondary,
+.text-info {
+  color: var(--color-profond);
+}
+
+.dark .text-primary {
+  color: var(--color-text);
+}
+
+.dark .text-secondary,
+.dark .text-info {
+  color: var(--color-text);
+}
+
+.app-shell :focus-visible {
+  outline-color: var(--color-ciel);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

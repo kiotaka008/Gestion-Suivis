@@ -1,5 +1,5 @@
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Lock, ShieldCheck } from 'lucide-react';
 import { Input } from '../components/ui/Input';
@@ -21,10 +21,8 @@ export function ResetPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
 
-  // Retire le jeton de la barre d'adresse et de l'historique.
-  useEffect(() => {
-    window.history.replaceState(window.history.state, '', window.location.pathname);
-  }, []);
+  // Conserve le fragment jusqu'au succès pour permettre l'actualisation et une nouvelle tentative.
+  // Aucun stockage persistant : le serveur reste responsable de l'expiration et de l'usage unique.
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -40,6 +38,8 @@ export function ResetPasswordPage() {
     setIsSending(true);
     try {
       await authService.resetPassword(token, password);
+      // Le jeton n'est plus utile après confirmation du serveur.
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
       setDone(true);
     } catch (err) {
       setError(messageErreur(err));
@@ -49,7 +49,7 @@ export function ResetPasswordPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen bg-[#0a0a1a]">
+    <div className="relative flex min-h-screen bg-brand-navy">
       {/* COLONNE GAUCHE */}
       <div className="relative hidden flex-1 lg:block">
         <img
@@ -84,24 +84,24 @@ export function ResetPasswordPage() {
       </div>
 
       {/* COLONNE DROITE */}
-      <div className="flex w-full items-center justify-center bg-[#f5f5fa] p-6 lg:w-[560px] lg:p-12 dark:bg-slate-950">
+      <div className="flex w-full items-center justify-center bg-background p-5 sm:p-8 lg:w-[560px] lg:p-12">
         <div className="relative w-full max-w-md">
-          <div className="absolute -left-3 top-0 h-16 w-1.5 rounded-full bg-gradient-to-b from-indigo-500 to-purple-500" />
+          <div className="absolute -left-3 top-0 h-16 w-1.5 rounded-full bg-brand-blue" />
 
-          <div className="relative rounded-2xl bg-white p-8 shadow-xl shadow-slate-200/50 dark:bg-slate-900 dark:shadow-slate-900/50">
+          <div className="relative rounded-2xl bg-surface p-6 shadow-xl shadow-brand-navy/5 ring-1 ring-border sm:p-8">
             <div className="absolute right-3 top-3">
               <ThemeToggle />
             </div>
 
-            <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 shadow-lg shadow-indigo-500/30">
-              <Lock className="h-6 w-6 text-white" />
+            <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-blue/20 text-brand-navy dark:text-brand-blue">
+              <Lock className="h-6 w-6" />
             </div>
 
-            <h2 className="text-3xl font-bold text-slate-900 dark:text-white">
+            <h2 className="text-3xl font-bold tracking-tight text-foreground">
               Nouveau mot de passe
             </h2>
 
-            <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               Choisissez le mot de passe de votre compte (8 caractères minimum).
             </p>
 
@@ -146,24 +146,24 @@ export function ResetPasswordPage() {
                 <button
                   type="submit"
                   disabled={isSending}
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-blue-600 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:from-indigo-600 hover:to-blue-700 disabled:opacity-60"
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-brand-gold-hover bg-brand-gold text-sm font-semibold text-brand-navy shadow-md shadow-brand-navy/15 transition-colors hover:bg-brand-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSending ? 'Enregistrement…' : 'Enregistrer le mot de passe'}
                 </button>
               </form>
             )}
 
-            <div className="mt-6 flex items-start justify-center gap-2 text-center text-xs text-slate-400">
+            <div className="mt-6 flex items-start justify-center gap-2 text-center text-xs text-muted-foreground">
               <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
                 Ne partagez jamais vos informations de connexion avec une autre personne.
               </span>
             </div>
 
-            <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-700">
+            <div className="mt-6 border-t border-border pt-5">
               <Link
                 to={ROUTES.LOGIN}
-                className="flex items-center justify-center gap-2 text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                className="flex items-center justify-center gap-2 text-sm font-semibold text-primary hover:underline"
               >
                 <ArrowLeft className="h-4 w-4" />
                 Retour à la connexion

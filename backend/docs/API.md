@@ -17,11 +17,13 @@ Variables d'environnement (aucune n'est obligatoire pour démarrer, sauf la base
 | `CORS_ALLOWED_ORIGINS` | origines supplémentaires, séparées par des virgules | — (5173 et 3000 toujours autorisés) |
 | `AUTH_REGISTRATION_ENABLED` | ouvre `POST /api/auth/register` | `false` |
 | `MAIL_HOST` | hôte SMTP requis pour la récupération | absent (email indisponible) |
-| `MAIL_PORT` | port SMTP | `587` |
+| `MAIL_PORT` | port SMTP (587 avec STARTTLS ou 465 avec SSL) | `587` |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | identifiants SMTP | — |
 | `MAIL_FROM` | adresse expéditrice | identifiant SMTP |
-| `MAIL_STARTTLS` | active TLS pour SMTP | `true` |
+| `MAIL_FROM_NAME` / `MAIL_REPLY_TO` | nom expéditeur / adresse de réponse facultative | `Gestion-Suivis` / — |
+| `MAIL_STARTTLS` / `MAIL_SSL` | chiffrement SMTP | `true` / `false` |
 | `MAIL_LOG_ONLY` | écrit les emails dans les journaux au lieu de les envoyer (tests uniquement) | `false` |
+| `FRONTEND_URL` | adresse du frontend insérée dans les liens d'email | `http://localhost:5173` |
 | `SERVER_PORT` | port de l'API | `3000` |
 | `AI_SERVICE_URL` | adresse du service FastAPI | absent → IA « indisponible » |
 | `AI_INTERNAL_API_KEY` | clé `X-Internal-API-Key` (16 caractères min.) | absent → IA « indisponible » |
@@ -30,6 +32,35 @@ Variables d'environnement (aucune n'est obligatoire pour démarrer, sauf la base
 | `JPA_SHOW_SQL` | affiche les requêtes SQL | `false` |
 
 Ports de développement : React (Vite) 5173, Spring Boot 3000, FastAPI 8000, PostgreSQL 5432.
+
+### Configuration de l'envoi d'emails
+
+Copier `backend/.env.example` vers `backend/.env` sur **chaque machine qui exécute le backend**,
+puis renseigner les variables SMTP avec les paramètres fournis par le service de messagerie.
+Ne pas commiter le `.env` ni partager son mot de passe ; en production, utiliser les secrets du
+gestionnaire de déploiement. Le fournisseur doit autoriser l'adresse `MAIL_FROM`. Gmail nécessite
+généralement un mot de passe d'application ; un mot de passe de compte seul ne suffit pas.
+
+Exemple Gmail pour `backend/.env` (remplacer les deux valeurs fictives localement) :
+
+```properties
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=adresse@gmail.com
+MAIL_PASSWORD=mot-de-passe-d-application-Google
+MAIL_FROM=adresse@gmail.com
+MAIL_STARTTLS=true
+MAIL_SSL=false
+MAIL_LOG_ONLY=false
+```
+
+`FRONTEND_URL` doit être joignable par les destinataires des emails. Laisser `localhost` ferait
+pointer un lien de réinitialisation vers l'ordinateur de la personne qui clique, pas vers le serveur.
+Pour une autre machine, utiliser l'URL LAN ou publique du frontend (de préférence HTTPS). Le serveur
+qui exécute le backend doit aussi pouvoir joindre l'hôte SMTP sur le port configuré. `MAIL_LOG_ONLY`
+doit rester à `false` pour envoyer réellement ; lorsqu'il manque une configuration SMTP, aucun email
+n'est envoyé. Le `202` de `/forgot-password` protège l'existence des comptes et ne confirme pas
+l'envoi : vérifier les journaux du backend en cas d'échec.
 Recommandé côté frontend : proxy Vite `'/api' → 'http://localhost:3000'` et `VITE_API_URL=/api`.
 
 Base de données : schéma officiel PostgreSQL 15+ (branche `develop`, dossier

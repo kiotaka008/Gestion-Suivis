@@ -26,7 +26,7 @@ export function MonthlyEvolutionChart({ data: reportsMonthlyEvolution }: { data:
         pointRadius: 4,
         pointHoverRadius: 6,
         pointBackgroundColor: colors.primary,
-        pointBorderColor: '#fff',
+        pointBorderColor: colors.surface,
         pointBorderWidth: 2,
       },
       {
@@ -39,7 +39,7 @@ export function MonthlyEvolutionChart({ data: reportsMonthlyEvolution }: { data:
         pointRadius: 4,
         pointHoverRadius: 6,
         pointBackgroundColor: colors.success,
-        pointBorderColor: '#fff',
+        pointBorderColor: colors.surface,
         pointBorderWidth: 2,
       },
     ],
@@ -60,7 +60,7 @@ export function MonthlyEvolutionChart({ data: reportsMonthlyEvolution }: { data:
         },
       },
       tooltip: {
-        backgroundColor: isDark ? '#1e293b' : '#ffffff',
+        backgroundColor: colors.surface,
         titleColor: colors.textStrong,
         bodyColor: colors.text,
         borderColor: colors.grid,

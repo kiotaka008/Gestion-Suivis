@@ -44,7 +44,7 @@ export function AIInput({ onSend, disabled }: AIInputProps) {
           disabled={disabled || !value.trim()}
           className={cn(
             'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors',
-            'bg-primary text-white hover:bg-primary-hover',
+            'bg-brand-gold text-brand-navy hover:bg-brand-gold-hover',
             'disabled:cursor-not-allowed disabled:opacity-50'
           )}
           aria-label="Envoyer"

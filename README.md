@@ -42,9 +42,34 @@ uvicorn app.main:app --port 8000
 
 ```bash
 cd backend
-cp .env.example .env     # AI_INTERNAL_API_KEY = même valeur que INTERNAL_API_KEY du service IA
+cp .env.example .env     # Configurer la base, AI_INTERNAL_API_KEY et les variables MAIL_* pour l'envoi réel
 ./mvnw spring-boot:run
 ```
+
+Chaque machine ou environnement qui exécute le backend doit fournir sa propre configuration SMTP
+(`MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`). Pour les liens de
+récupération de mot de passe, régler aussi `FRONTEND_URL` sur l'adresse du frontend accessible aux
+utilisateurs : `localhost` ne fonctionne que sur la machine où tourne le navigateur.
+
+### Accès depuis un autre PC sur le réseau local
+
+Sur le PC qui héberge le projet, démarrer Vite en écoutant sur le réseau :
+
+```bash
+pnpm dev -- --host 0.0.0.0
+```
+
+Dans `backend/.env`, remplacer `<IP_DU_PC_SERVEUR>` par l'adresse LAN fixe ou réservée du PC serveur :
+
+```dotenv
+FRONTEND_URL=http://<IP_DU_PC_SERVEUR>:5173
+CORS_ALLOWED_ORIGINS=http://<IP_DU_PC_SERVEUR>:5173
+```
+
+Le navigateur du second PC doit ouvrir exactement `http://<IP_DU_PC_SERVEUR>:5173`.
+Autoriser le port 5173 dans le pare-feu du PC serveur. Ne pas utiliser `localhost` depuis le second PC.
+Pour une exposition Internet, utiliser un nom de domaine HTTPS et configurer `COOKIE_SECURE=true`;
+ne pas ouvrir le serveur de développement Vite à Internet.
 
 ### 4. Frontend
 

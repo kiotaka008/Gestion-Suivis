@@ -7,18 +7,18 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 
 export function Badge({ className, variant = 'default', ...props }: BadgeProps) {
   const variants = {
-    default: 'bg-primary/10 text-primary',
+    default: 'bg-muted text-foreground',
     success: 'bg-success/10 text-success',
     warning: 'bg-warning/10 text-warning',
-    danger: 'bg-danger/10 text-danger',
-    info: 'bg-info/10 text-info',
+    danger: 'bg-danger-soft text-danger dark:bg-danger/15',
+    info: 'bg-info/10 text-info dark:bg-info/15',
     muted: 'bg-muted text-muted-foreground',
   };
 
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
+        'inline-flex items-center rounded-md px-2.5 py-1 text-xs font-semibold leading-none',
         variants[variant],
         className
       )}

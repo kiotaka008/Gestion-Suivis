@@ -6,7 +6,6 @@ import { ProfileSection } from '../components/settings/ProfileSection';
 import { NotificationsSection } from '../components/settings/NotificationsSection';
 import { SecuritySection } from '../components/settings/SecuritySection';
 import { PreferencesSection } from '../components/settings/PreferencesSection';
-import { IntegrationsSection } from '../components/settings/IntegrationsSection';
 import { OrganizationSection } from '../components/settings/OrganizationSection';
 import { useAuth } from '../hooks/useAuth';
 
@@ -14,10 +13,10 @@ export function SettingsPage() {
   const { user } = useAuth();
   const sections: SettingsSection[] =
     user?.role === 'admin'
-      ? ['organization', 'profile', 'notifications', 'security', 'preferences', 'integrations']
+      ? ['organization', 'profile', 'notifications', 'security', 'preferences']
       : user?.role === 'super_admin'
       ? ['profile', 'security', 'preferences']
-      : ['profile', 'notifications', 'security', 'preferences', 'integrations'];
+      : ['profile', 'notifications', 'security', 'preferences'];
   const [active, setActive] = useState<SettingsSection>('profile');
 
   return (
@@ -35,7 +34,6 @@ export function SettingsPage() {
           {active === 'notifications' && <NotificationsSection />}
           {active === 'security' && <SecuritySection />}
           {active === 'preferences' && <PreferencesSection />}
-          {active === 'integrations' && <IntegrationsSection />}
         </div>
       </div>
     </Container>

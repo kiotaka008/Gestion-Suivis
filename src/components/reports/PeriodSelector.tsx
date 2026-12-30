@@ -25,7 +25,7 @@ export function PeriodSelector({ value, onChange }: PeriodSelectorProps) {
           className={cn(
             'rounded px-3 py-1.5 text-xs font-medium transition-colors',
             value === p.value
-              ? 'bg-primary text-white'
+              ? 'bg-accent text-brand-navy'
               : 'text-muted-foreground hover:bg-muted hover:text-foreground'
           )}
         >

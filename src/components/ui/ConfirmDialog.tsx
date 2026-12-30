@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Trash2 } from 'lucide-react';
 import { Modal } from './Modal';
 import { Button } from './Button';
 
@@ -25,6 +25,8 @@ export function ConfirmDialog({
   variant = 'danger',
   isLoading = false,
 }: ConfirmDialogProps) {
+  const isDeleteAction = /supprim/i.test(confirmLabel);
+
   return (
     <Modal
       isOpen={isOpen}
@@ -35,7 +37,12 @@ export function ConfirmDialog({
           <Button variant="outline" onClick={onClose} disabled={isLoading}>
             {cancelLabel}
           </Button>
-          <Button variant={variant} onClick={onConfirm} isLoading={isLoading}>
+          <Button
+            variant={variant}
+            onClick={onConfirm}
+            isLoading={isLoading}
+            leftIcon={isDeleteAction ? <Trash2 className="h-4 w-4" aria-hidden="true" /> : undefined}
+          >
             {confirmLabel}
           </Button>
         </>

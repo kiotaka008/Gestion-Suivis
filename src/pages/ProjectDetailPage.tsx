@@ -7,7 +7,6 @@ import {
   Calendar,
   Flag,
   Users,
-  FileText,
   History,
   ClipboardList,
   LayoutDashboard,
@@ -145,7 +144,6 @@ const TABS: Tab[] = [
   { id: 'overview', label: "Vue d'ensemble" },
   { id: 'activities', label: 'Activités' },
   { id: 'members', label: 'Membres' },
-  { id: 'files', label: 'Fichiers' },
   { id: 'history', label: 'Historique' },
 ];
 
@@ -714,14 +712,6 @@ export function ProjectDetailPage() {
                 ))}
             </CardContent>
           </Card>
-        )}
-
-        {activeTab === 'files' && (
-          <EmptyState
-            icon={<FileText className="h-6 w-6" />}
-            title="Aucun fichier"
-            description="Le partage de fichiers sera bientôt disponible."
-          />
         )}
 
         {activeTab === 'history' && (

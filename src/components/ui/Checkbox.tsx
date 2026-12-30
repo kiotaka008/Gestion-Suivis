@@ -24,10 +24,10 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
             ref={ref}
             id={checkboxId}
             type="checkbox"
-            className="peer h-4 w-4 cursor-pointer appearance-none rounded border border-border bg-surface transition-colors checked:border-primary checked:bg-primary focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background disabled:cursor-not-allowed"
+            className="peer h-4 w-4 cursor-pointer appearance-none rounded border border-border bg-surface transition-colors checked:border-primary checked:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed"
             {...props}
           />
-          <Check className="pointer-events-none absolute left-0 top-0 h-4 w-4 scale-0 text-white transition-transform peer-checked:scale-100" />
+          <Check className="pointer-events-none absolute left-0 top-0 h-4 w-4 scale-0 text-primary-foreground transition-transform peer-checked:scale-100" />
         </span>
         {label && <span>{label}</span>}
       </label>

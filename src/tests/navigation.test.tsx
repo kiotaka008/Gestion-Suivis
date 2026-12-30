@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Sidebar } from '../components/layout/Sidebar';
 import { GlobalSearch } from '../components/layout/GlobalSearch';
@@ -26,6 +26,7 @@ describe('Sidebar : liens selon le rôle', () => {
     rendre(<Sidebar isOpen onClose={vi.fn()} />);
     expect(screen.getByRole('link', { name: /projets/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Équipe/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Centre d'aide/ })).toHaveAttribute('href', '/workspace/help');
   });
 
   it('responsable et administrateur : lien Équipe visible', () => {
@@ -36,6 +37,22 @@ describe('Sidebar : liens selon le rôle', () => {
     connecter('admin');
     rendre(<Sidebar isOpen onClose={vi.fn()} />);
     expect(screen.getByRole('link', { name: /Équipe/ })).toBeInTheDocument();
+  });
+
+  it('expose le centre d’aide à la console éditeur', () => {
+    connecter('super_admin');
+    rendre(<Sidebar isOpen onClose={vi.fn()} />);
+    expect(screen.getByRole('link', { name: /Centre d'aide/ })).toHaveAttribute('href', '/workspace/help');
+  });
+
+  it('ferme le menu mobile avec la touche Échap', () => {
+    connecter('member');
+    const onClose = vi.fn();
+    rendre(<Sidebar isOpen onClose={onClose} />);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });
 
@@ -48,6 +65,17 @@ describe('Recherche globale', () => {
     await user.type(champ(), 'a');
     await new Promise((r) => setTimeout(r, 400));
     expect(projectService.list).not.toHaveBeenCalled();
+  });
+
+  it('ouvre le champ de recherche depuis le bouton mobile', async () => {
+    const user = userEvent.setup();
+    rendre(<GlobalSearch />);
+
+    const mobileButton = screen.getByRole('button', { name: 'Rechercher un projet ou une activité' });
+    expect(mobileButton).toHaveAttribute('aria-expanded', 'false');
+    await user.click(mobileButton);
+    expect(mobileButton).toHaveAttribute('aria-expanded', 'true');
+    expect(champ()).toHaveFocus();
   });
 
   it('recherche dans les projets et activités via le backend, puis ouvre le résultat choisi', async () => {

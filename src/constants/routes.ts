@@ -13,6 +13,7 @@ import {
   ListChecks,
   Receipt,
   ShieldCheck,
+  CircleHelp,
 } from 'lucide-react';
 import type { Role } from '../types/models';
 
@@ -22,9 +23,11 @@ export const ROUTES = {
   REGISTER: '/register',
   FORGOT_PASSWORD: '/forgot-password',
   RESET_PASSWORD: '/reset-password',
+  HELP: '/help',
 
   // Espace client
   DASHBOARD: '/',
+  AUTH_HELP: '/workspace/help',
   PROJECTS: '/projects',
   ACTIVITIES: '/activities',
   USERS: '/users',
@@ -63,6 +66,7 @@ export const NAV_ITEMS_BY_ROLE: Record<Role, RoleNavigation> = {
     ],
     secondary: [
       { label: 'Paramètres plateforme', path: ROUTES.PLATFORM_SETTINGS, icon: Settings },
+      { label: "Centre d'aide", path: ROUTES.AUTH_HELP, icon: CircleHelp },
     ],
   },
   admin: {
@@ -78,6 +82,7 @@ export const NAV_ITEMS_BY_ROLE: Record<Role, RoleNavigation> = {
       { label: 'Abonnement', path: ROUTES.BILLING, icon: Receipt },
       { label: 'Notifications', path: ROUTES.NOTIFICATIONS, icon: Bell },
       { label: 'Paramètres', path: ROUTES.SETTINGS, icon: Settings },
+      { label: "Centre d'aide", path: ROUTES.AUTH_HELP, icon: CircleHelp },
     ],
   },
   manager: {
@@ -92,6 +97,7 @@ export const NAV_ITEMS_BY_ROLE: Record<Role, RoleNavigation> = {
     secondary: [
       { label: 'Notifications', path: ROUTES.NOTIFICATIONS, icon: Bell },
       { label: 'Paramètres', path: ROUTES.SETTINGS, icon: Settings },
+      { label: "Centre d'aide", path: ROUTES.AUTH_HELP, icon: CircleHelp },
     ],
   },
   member: {
@@ -104,6 +110,7 @@ export const NAV_ITEMS_BY_ROLE: Record<Role, RoleNavigation> = {
     secondary: [
       { label: 'Notifications', path: ROUTES.NOTIFICATIONS, icon: Bell },
       { label: 'Paramètres', path: ROUTES.SETTINGS, icon: Settings },
+      { label: "Centre d'aide", path: ROUTES.AUTH_HELP, icon: CircleHelp },
     ],
   },
 };

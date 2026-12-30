@@ -37,7 +37,7 @@ function getTypeBg(type: Notification['type']) {
     case 'activity':
       return 'bg-info/10 text-info';
     case 'comment':
-      return 'bg-purple-500/10 text-purple-500';
+      return 'bg-info/10 text-info dark:bg-info/15';
     case 'deadline':
       return 'bg-warning/10 text-warning';
     case 'ai':
@@ -115,7 +115,7 @@ export function NotificationItem({
             {formatRelativeDate(notification.createdAt)}
           </span>
 
-          <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+          <div className="flex items-center gap-1 opacity-100 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
             {!notification.isRead && (
               <button
                 onClick={() => onMarkAsRead?.(notification)}

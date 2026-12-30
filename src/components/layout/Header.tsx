@@ -10,10 +10,11 @@ import { useAuth } from '../../hooks/useAuth';
 import { notificationService } from '../../services/notificationService';
 
 interface HeaderProps {
+  isMenuOpen: boolean;
   onMenuClick: () => void;
 }
 
-export function Header({ onMenuClick }: HeaderProps) {
+export function Header({ isMenuOpen, onMenuClick }: HeaderProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
@@ -40,11 +41,14 @@ export function Header({ onMenuClick }: HeaderProps) {
   }, [location.pathname, estEditeur]);
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border bg-surface/95 px-4 backdrop-blur lg:px-6">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border/80 bg-surface/90 px-4 shadow-xs backdrop-blur-md lg:px-6">
       <button
+        type="button"
         onClick={onMenuClick}
         className="rounded-md p-2 text-muted-foreground hover:bg-muted lg:hidden"
         aria-label="Ouvrir le menu"
+        aria-controls="primary-navigation"
+        aria-expanded={isMenuOpen}
       >
         <Menu className="h-5 w-5" />
       </button>
@@ -56,6 +60,7 @@ export function Header({ onMenuClick }: HeaderProps) {
 
         {!estEditeur && (
         <button
+          type="button"
           onClick={() => navigate(ROUTES.NOTIFICATIONS)}
           className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} non lues)` : ''}`}
@@ -71,7 +76,7 @@ export function Header({ onMenuClick }: HeaderProps) {
 
         <Dropdown
           trigger={
-            <button className="flex items-center gap-3 rounded-md p-1 hover:bg-muted">
+            <button type="button" aria-label="Ouvrir le menu du compte" className="flex items-center gap-3 rounded-lg p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               <Avatar name={user?.name ?? 'Utilisateur'} src={user?.avatarUrl ?? undefined} size="sm" />
             </button>
           }

@@ -4,6 +4,7 @@ import { ClipboardList, FolderKanban, Search } from 'lucide-react';
 import { projectService } from '../../services/projectService';
 import { activityService } from '../../services/activityService';
 import { ROUTES } from '../../constants/routes';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { Spinner } from '../ui/Spinner';
 import type { Activity, Project } from '../../types/models';
 
@@ -32,10 +33,17 @@ interface Lien {
 export function GlobalSearch() {
   const navigate = useNavigate();
   const conteneur = useRef<HTMLDivElement>(null);
+  const mobileTrigger = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const isMobile = useMediaQuery('(max-width: 767px)');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Resultats | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) searchInput.current?.focus();
+  }, [isOpen]);
 
   // Recherche différée pendant la saisie.
   useEffect(() => {
@@ -101,6 +109,7 @@ export function GlobalSearch() {
   const auClavier = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
       setIsOpen(false);
+      if (isMobile) mobileTrigger.current?.focus();
     } else if (e.key === 'Enter' && liens.length > 0) {
       e.preventDefault();
       ouvrir(liens[0].to);
@@ -111,84 +120,104 @@ export function GlobalSearch() {
   const afficher = isOpen && q.length >= LONGUEUR_MIN;
 
   return (
-    <div ref={conteneur} className="relative hidden max-w-md flex-1 md:block">
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-      <input
-        type="search"
-        placeholder="Rechercher un projet ou une activité..."
-        className="h-9 w-full rounded-md border border-border bg-background pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+    <div ref={conteneur} className="relative flex flex-1 justify-end md:max-w-md md:justify-start">
+      <button
+        ref={mobileTrigger}
+        type="button"
+        onClick={() => setIsOpen((open) => !open)}
+        className="rounded-md p-2 text-muted-foreground hover:bg-muted md:hidden"
         aria-label="Rechercher un projet ou une activité"
-        aria-expanded={afficher}
-        aria-controls="resultats-recherche"
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setIsOpen(true);
-          if (e.target.value.trim().length < LONGUEUR_MIN) setResults(null);
-        }}
-        onFocus={() => setIsOpen(true)}
-        onKeyDown={auClavier}
-      />
+        aria-expanded={isOpen}
+        aria-controls="global-search-panel"
+      >
+        <Search className="h-5 w-5" />
+      </button>
 
-      {afficher && (
-        <div
-          id="resultats-recherche"
-          role="listbox"
-          className="absolute left-0 right-0 z-40 mt-1 max-h-96 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-lg"
-        >
-          {isLoading && !results ? (
-            <div className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
-              <Spinner size="sm" /> Recherche…
+      <div
+        id="global-search-panel"
+        className={`w-full ${isOpen ? 'absolute left-0 right-0 top-full z-40 mt-2 rounded-lg border border-border bg-surface p-3 shadow-lg md:static md:z-auto md:mt-0 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none' : 'hidden md:block'}`}
+      >
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            ref={searchInput}
+            type="search"
+            placeholder="Rechercher un projet ou une activité..."
+            className="h-9 w-full rounded-md border border-border bg-background pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+            aria-label="Rechercher un projet ou une activité"
+            aria-expanded={afficher}
+            aria-controls="resultats-recherche"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setIsOpen(true);
+              if (e.target.value.trim().length < LONGUEUR_MIN) setResults(null);
+            }}
+            onFocus={() => setIsOpen(true)}
+            onKeyDown={auClavier}
+          />
+
+          {afficher && (
+            <div
+              id="resultats-recherche"
+              role="listbox"
+              className="absolute left-0 right-0 z-40 mt-1 max-h-96 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-lg"
+            >
+              {isLoading && !results ? (
+                <div className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
+                  <Spinner size="sm" /> Recherche…
+                </div>
+              ) : results?.erreur ? (
+                <p className="px-3 py-2 text-sm text-danger">Recherche impossible pour le moment.</p>
+              ) : liens.length === 0 ? (
+                <p className="px-3 py-2 text-sm text-muted-foreground">Aucun résultat pour « {q} ».</p>
+              ) : (
+                <>
+                  {liens.map((lien) => (
+                    <button
+                      key={`${lien.type}-${lien.id}`}
+                      type="button"
+                      role="option"
+                      aria-selected={false}
+                      onClick={() => ouvrir(lien.to)}
+                      className="flex w-full items-start gap-3 rounded-sm px-3 py-2 text-left text-sm hover:bg-muted focus:bg-muted focus:outline-none"
+                    >
+                      {lien.type === 'projet' ? (
+                        <FolderKanban className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      ) : (
+                        <ClipboardList className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                      )}
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium text-foreground">{lien.label}</span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {lien.type === 'projet' ? 'Projet' : 'Activité'}
+                          {lien.detail ? ` · ${lien.detail}` : ''}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                  <div className="mt-1 flex gap-1 border-t border-border pt-1">
+                    <button
+                      type="button"
+                      onClick={() => ouvrir(`${ROUTES.PROJECTS}?search=${encodeURIComponent(q)}`)}
+                      className="flex-1 rounded-sm px-3 py-2 text-left text-xs text-primary hover:bg-muted"
+                    >
+                      Tous les projets
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => ouvrir(`${ROUTES.ACTIVITIES}?search=${encodeURIComponent(q)}`)}
+                      className="flex-1 rounded-sm px-3 py-2 text-left text-xs text-primary hover:bg-muted"
+                    >
+                      Toutes les activités
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
-          ) : results?.erreur ? (
-            <p className="px-3 py-2 text-sm text-danger">Recherche impossible pour le moment.</p>
-          ) : liens.length === 0 ? (
-            <p className="px-3 py-2 text-sm text-muted-foreground">Aucun résultat pour « {q} ».</p>
-          ) : (
-            <>
-              {liens.map((lien) => (
-                <button
-                  key={`${lien.type}-${lien.id}`}
-                  type="button"
-                  role="option"
-                  aria-selected={false}
-                  onClick={() => ouvrir(lien.to)}
-                  className="flex w-full items-start gap-3 rounded-sm px-3 py-2 text-left text-sm hover:bg-muted focus:bg-muted focus:outline-none"
-                >
-                  {lien.type === 'projet' ? (
-                    <FolderKanban className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                  ) : (
-                    <ClipboardList className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                  )}
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium text-foreground">{lien.label}</span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {lien.type === 'projet' ? 'Projet' : 'Activité'}
-                      {lien.detail ? ` · ${lien.detail}` : ''}
-                    </span>
-                  </span>
-                </button>
-              ))}
-              <div className="mt-1 flex gap-1 border-t border-border pt-1">
-                <button
-                  type="button"
-                  onClick={() => ouvrir(`${ROUTES.PROJECTS}?search=${encodeURIComponent(q)}`)}
-                  className="flex-1 rounded-sm px-3 py-2 text-left text-xs text-primary hover:bg-muted"
-                >
-                  Tous les projets
-                </button>
-                <button
-                  type="button"
-                  onClick={() => ouvrir(`${ROUTES.ACTIVITIES}?search=${encodeURIComponent(q)}`)}
-                  className="flex-1 rounded-sm px-3 py-2 text-left text-xs text-primary hover:bg-muted"
-                >
-                  Toutes les activités
-                </button>
-              </div>
-            </>
           )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

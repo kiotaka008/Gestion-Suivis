@@ -91,8 +91,16 @@ class JwtEtCookieTest {
         SecuriteProperties avecOrigines = SecuriteProperties.depuis(new MockEnvironment()
                 .withProperty(SecuriteProperties.VAR_ORIGINES, "https://suivi.exemple.com, pas-une-url"));
 
-        assertThat(proprietes.originesAutorisees()).containsExactly("http://localhost:5173", "http://localhost:3000");
-        assertThat(avecOrigines.originesAutorisees()).containsExactly("http://localhost:5173", "http://localhost:3000",
+        assertThat(proprietes.originesAutorisees()).containsExactly(
+                "http://localhost:5173",
+                "http://localhost:3000",
+                "http://127.0.0.1:5173",
+                "http://127.0.0.1:3000");
+        assertThat(avecOrigines.originesAutorisees()).containsExactly(
+                "http://localhost:5173",
+                "http://localhost:3000",
+                "http://127.0.0.1:5173",
+                "http://127.0.0.1:3000",
                 "https://suivi.exemple.com");
         assertThat(proprietes.inscriptionOuverte()).isFalse();
         assertThat(proprietes.cookieSecurise()).isFalse();

@@ -7,10 +7,11 @@ import type { AIMessageType } from '../../services/aiService';
 export interface AIChatProps {
   messages: AIMessageType[];
   isLoading: boolean;
+  disabled?: boolean;
   onSend: (message: string) => void;
 }
 
-export function AIChat({ messages, isLoading, onSend }: AIChatProps) {
+export function AIChat({ messages, isLoading, disabled = false, onSend }: AIChatProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -30,7 +31,7 @@ export function AIChat({ messages, isLoading, onSend }: AIChatProps) {
 
       {/* Input */}
       <div className="border-t border-border p-3 md:p-4">
-        <AIInput onSend={onSend} disabled={isLoading} />
+        <AIInput onSend={onSend} disabled={isLoading || disabled} />
         <p className="mt-2 text-center text-xs text-muted-foreground">
           L'IA peut faire des erreurs. Vérifiez les informations importantes.
         </p>

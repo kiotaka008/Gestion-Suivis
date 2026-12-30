@@ -12,6 +12,7 @@ const LoginPage = lazy(() => import('./pages/LoginPage').then(m => ({ default: m
 const RegisterPage = lazy(() => import('./pages/RegisterPage').then(m => ({ default: m.RegisterPage })));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage').then(m => ({ default: m.ForgotPasswordPage })));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage').then(m => ({ default: m.ResetPasswordPage })));
+const HelpPage = lazy(() => import('./pages/HelpPage').then(m => ({ default: m.HelpPage })));
 const BillingPage = lazy(() => import('./pages/BillingPage').then(m => ({ default: m.BillingPage })));
 const PlatformDashboardPage = lazy(() => import('./pages/PlatformDashboardPage').then(m => ({ default: m.PlatformDashboardPage })));
 const OrganizationsPage = lazy(() => import('./pages/OrganizationsPage').then(m => ({ default: m.OrganizationsPage })));
@@ -47,12 +48,14 @@ function App() {
               <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
               <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
               <Route path={ROUTES.RESET_PASSWORD} element={<ResetPasswordPage />} />
+              <Route path={ROUTES.HELP} element={<HelpPage />} />
 
               {/* Pages réservées aux utilisateurs connectés (sinon redirection vers /login). */}
               <Route element={<ProtectedRoute />}>
                 <Route element={<DashboardLayout />}>
                   {/* Profil et mot de passe : tous les rôles. */}
                   <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
+                  <Route path={ROUTES.AUTH_HELP} element={<HelpPage />} />
 
                   {/* Espace client. */}
                   <Route element={<ProtectedRoute allowedRoles={['admin', 'manager', 'member']} />}>

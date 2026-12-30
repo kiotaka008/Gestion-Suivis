@@ -22,10 +22,11 @@ import {
 import { UsersFilters, type ViewMode } from '../components/users/UsersFilters';
 import { UserCard } from '../components/users/UserCard';
 import { CreateUserModal, type UserUpdatePayload } from '../components/users/CreateUserModal';
-import type { User, Role } from '../types/models';
+import type { Project, User, Role } from '../types/models';
 import { Alert } from '../components/ui/Alert';
 import { BoutonActualiser } from '../components/ui/BoutonActualiser';
 import { userService, type CreateUserPayload } from '../services/userService';
+import { projectService } from '../services/projectService';
 import { ApiError } from '../services/ApiError';
 import { useAuth } from '../hooks/useAuth';
 import { usePermissions } from '../hooks/usePermissions';
@@ -70,6 +71,7 @@ export function UsersPage() {
   const { user: moi } = useAuth();
   const { canListUsers, canManageUsers } = usePermissions();
   const [users, setUsers] = useState<User[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(canListUsers);
 
   const [search, setSearch] = useState('');
@@ -110,6 +112,23 @@ export function UsersPage() {
       annule = true;
     };
   }, [canListUsers]);
+
+  // Projets disponibles pour l'assignation directe lors de la création d'un utilisateur.
+  useEffect(() => {
+    if (!canManageUsers) return;
+    let annule = false;
+    projectService
+      .listAll()
+      .then((liste) => {
+        if (!annule) setProjects(liste);
+      })
+      .catch(() => {
+        if (!annule) setProjects([]);
+      });
+    return () => {
+      annule = true;
+    };
+  }, [canManageUsers]);
 
   const filtered = useMemo(() => {
     let result = [...users];
@@ -380,7 +399,7 @@ export function UsersPage() {
       </div>
       </>)}
 
-      <CreateUserModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} onCreate={handleCreate} />
+      <CreateUserModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} onCreate={handleCreate} projects={projects} />
       {historyTarget && (
         <Modal
           isOpen

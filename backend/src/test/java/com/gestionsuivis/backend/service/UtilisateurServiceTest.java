@@ -53,11 +53,12 @@ class UtilisateurServiceTest {
     private final NotificationRepository notifications = mock(NotificationRepository.class);
     private final UtilisateurCourant courant = mock(UtilisateurCourant.class);
     private final AuditService audit = mock(AuditService.class);
+    private final ServiceEmailsEquipe emailsEquipe = mock(ServiceEmailsEquipe.class);
     private final OrganisationRepository organisations = mock(OrganisationRepository.class);
     private final BCryptPasswordEncoder encodeur = new BCryptPasswordEncoder(4);
     private final UtilisateurService service = new UtilisateurService(utilisateurs, projets, activites, conversations,
             notifications, encodeur, new UtilisateurMapper(), new ControleAcces(projets, activites), courant, audit,
-            organisations);
+            emailsEquipe, organisations);
 
     private final Utilisateur admin = Donnees.utilisateur("Admin", Role.ADMIN);
     private final Utilisateur manager = Donnees.utilisateur("Manager", Role.MANAGER);

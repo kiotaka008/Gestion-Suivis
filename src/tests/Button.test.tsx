@@ -31,9 +31,17 @@ describe('Button', () => {
     expect(spinner).toBeInTheDocument();
   });
 
-  it('applique les bonnes classes pour la variante danger', () => {
-    render(<Button variant="danger">Supprimer</Button>);
-    const button = screen.getByText('Supprimer');
-    expect(button).toHaveClass('bg-danger');
+  it('distingue visuellement une action de suppression du bouton principal', () => {
+    render(
+      <>
+        <Button>Continuer</Button>
+        <Button variant="danger">Supprimer</Button>
+      </>
+    );
+
+    expect(screen.getByText('Continuer')).toHaveClass('bg-brand-gold', 'text-brand-navy');
+    expect(screen.getByText('Supprimer')).toHaveClass('border-danger', 'text-danger');
+    expect(screen.getByText('Supprimer')).not.toHaveClass('bg-danger');
   });
+
 });

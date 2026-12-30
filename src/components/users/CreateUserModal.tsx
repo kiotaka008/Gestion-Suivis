@@ -4,8 +4,8 @@ import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 import { Button } from '../ui/Button';
 import { Alert } from '../ui/Alert';
-import { Lock, Mail, User as UserIcon } from 'lucide-react';
-import type { Role, User } from '../../types/models';
+import { Mail, User as UserIcon } from 'lucide-react';
+import type { Project, Role, User } from '../../types/models';
 import type { CreateUserPayload } from '../../services/userService';
 import { ApiError } from '../../services/ApiError';
 import { champsModifies, normaliser } from '../../utils/modifications';
@@ -17,6 +17,8 @@ export interface CreateUserModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCreate: (data: CreateUserPayload) => Promise<void> | void;
+  /** Projets disponibles pour l'assignation initiale lors de l'invitation. */
+  projects?: Project[];
   /** Utilisateur à modifier (nom, email, rôle) ; le parent fournit une `key` par utilisateur. */
   user?: User;
   /**
@@ -35,14 +37,14 @@ interface FormState {
   name: string;
   email: string;
   role: Role;
-  password: string;
+  projectId: string;
 }
 
 function etatInitial(user?: User): FormState {
-  return { name: user?.name ?? '', email: user?.email ?? '', role: user?.role ?? 'member', password: '' };
+  return { name: user?.name ?? '', email: user?.email ?? '', role: user?.role ?? 'member', projectId: '' };
 }
 
-export function CreateUserModal({ isOpen, onClose, onCreate, user, onUpdate, onConflit }: CreateUserModalProps) {
+export function CreateUserModal({ isOpen, onClose, onCreate, projects = [], user, onUpdate, onConflit }: CreateUserModalProps) {
   const isEdit = !!user;
   const [form, setForm] = useState<FormState>(() => etatInitial(user));
   // Valeurs lues à l'ouverture : la comparaison se fait toujours avec elles, jamais avec `user`,
@@ -81,10 +83,6 @@ export function CreateUserModal({ isOpen, onClose, onCreate, user, onUpdate, onC
       setError('Veuillez saisir un email valide.');
       return;
     }
-    if (!isEdit && form.password.length < 8) {
-      setError('Le mot de passe initial doit contenir au moins 8 caractères.');
-      return;
-    }
 
     // Modification : seuls les champs réellement modifiés sont envoyés (le rôle compris).
     let donnees: UserUpdatePayload = {};
@@ -112,7 +110,7 @@ export function CreateUserModal({ isOpen, onClose, onCreate, user, onUpdate, onC
           name: form.name.trim(),
           email: form.email.trim().toLowerCase(),
           role: form.role,
-          password: form.password,
+          projectId: form.projectId || undefined,
           isActive: true,
         });
         setForm(etatInitial());
@@ -200,17 +198,21 @@ export function CreateUserModal({ isOpen, onClose, onCreate, user, onUpdate, onC
         />
 
         {!isEdit && (
-          <Input
-            label="Mot de passe initial"
-            name="password"
-            isPassword
-            autoComplete="new-password"
-            placeholder="8 caractères minimum"
-            leftIcon={<Lock className="h-4 w-4" />}
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-            required
-          />
+          <div className="space-y-2">
+            <Select
+              label="Projet assigné"
+              name="projectId"
+              value={form.projectId}
+              onChange={(e) => setForm({ ...form, projectId: e.target.value })}
+              options={[
+                { value: '', label: 'Aucun projet pour le moment' },
+                ...projects.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+            />
+            <p className="text-xs text-muted-foreground">
+              Un e-mail d&apos;invitation sera envoyé au membre pour qu&apos;il choisisse lui-même son mot de passe.
+            </p>
+          </div>
         )}
 
         <Select

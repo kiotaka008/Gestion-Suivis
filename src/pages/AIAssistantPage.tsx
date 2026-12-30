@@ -52,13 +52,35 @@ export function AIAssistantPage() {
   // Identifiant de la conversation côté backend : l'IA garde ainsi le fil de l'échange.
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
-  const [enabled, setEnabled] = useState(true);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [configurationError, setConfigurationError] = useState<string | null>(null);
+  const [projectsError, setProjectsError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   // Au chargement : état de l'assistant, projets, et reprise de la dernière conversation.
   useEffect(() => {
     let actif = true;
-    authService.config().then((c) => actif && setEnabled(c.aiAssistantEnabled !== false)).catch(() => undefined);
-    projectService.listAll().then((p) => actif && setProjects(p)).catch(() => undefined);
+    authService.config()
+      .then((c) => actif && setEnabled(c.aiAssistantEnabled !== false))
+      .catch((error: unknown) => {
+        if (!actif) return;
+        setEnabled(false);
+        setConfigurationError(
+          error instanceof ApiError
+            ? error.message
+            : "Impossible de vérifier la disponibilité de l'assistant IA."
+        );
+      });
+    projectService.listAll()
+      .then((p) => actif && setProjects(p))
+      .catch((error: unknown) => {
+        if (!actif) return;
+        setProjectsError(
+          error instanceof ApiError
+            ? error.message
+            : "Impossible de charger les projets pour l'analyse."
+        );
+      });
     (async () => {
       try {
         const [derniere] = await aiService.conversations(1);
@@ -68,8 +90,13 @@ export function AIAssistantPage() {
           setConversationId(derniere.id);
           setMessages([...accueil(), ...historique]);
         }
-      } catch {
-        // Pas d'historique disponible : on démarre une conversation vide.
+      } catch (error) {
+        if (!actif) return;
+        setHistoryError(
+          error instanceof ApiError
+            ? error.message
+            : "Impossible de charger l'historique des conversations."
+        );
       }
     })();
     return () => {
@@ -82,6 +109,7 @@ export function AIAssistantPage() {
   }, []);
 
   const executer = async (demande: string, tache: () => Promise<string>) => {
+    if (enabled !== true) return;
     ajouter('user', demande);
     setIsLoading(true);
     try {
@@ -127,17 +155,41 @@ export function AIAssistantPage() {
         }
       />
 
-      {!enabled && (
+      {enabled === null && (
+        <Alert variant="info" className="mt-4">
+          Vérification de la disponibilité de l'assistant IA…
+        </Alert>
+      )}
+
+      {configurationError && (
+        <Alert variant="danger" className="mt-4">
+          {configurationError} L'assistant reste désactivé tant que sa disponibilité n'a pas pu être vérifiée.
+        </Alert>
+      )}
+
+      {enabled === false && !configurationError && (
         <Alert variant="warning" className="mt-4">
           L'assistant IA est désactivé sur la plateforme. Contactez le support pour le réactiver.
         </Alert>
       )}
 
+      {projectsError && (
+        <Alert variant="warning" className="mt-4">
+          {projectsError} La conversation reste disponible, mais l'analyse des projets peut être limitée.
+        </Alert>
+      )}
+
+      {historyError && (
+        <Alert variant="warning" className="mt-4">
+          {historyError} Vous pouvez commencer une nouvelle conversation.
+        </Alert>
+      )}
+
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_320px]">
-        <AIChat messages={messages} isLoading={isLoading} onSend={handleSend} />
+        <AIChat messages={messages} isLoading={isLoading} disabled={enabled !== true} onSend={handleSend} />
         <AIInsightsPanel
           projects={projects}
-          disabled={isLoading || !enabled}
+          disabled={isLoading || enabled !== true}
           onSelectQuestion={handleSend}
           onAnalyzeRisks={handleAnalyzeRisks}
           onGenerateReport={handleReport}

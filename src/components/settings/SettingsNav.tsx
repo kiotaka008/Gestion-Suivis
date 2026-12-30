@@ -1,7 +1,7 @@
-import { Building2, User, Bell, Shield, Sliders, Plug } from 'lucide-react';
+import { Building2, User, Bell, Shield, Sliders } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
-export type SettingsSection = 'organization' | 'profile' | 'notifications' | 'security' | 'preferences' | 'integrations';
+export type SettingsSection = 'organization' | 'profile' | 'notifications' | 'security' | 'preferences';
 
 const SECTIONS: { id: SettingsSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'organization', label: 'Organisation', icon: Building2 },
@@ -9,7 +9,6 @@ const SECTIONS: { id: SettingsSection; label: string; icon: React.ComponentType<
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'security', label: 'Sécurité', icon: Shield },
   { id: 'preferences', label: 'Préférences', icon: Sliders },
-  { id: 'integrations', label: 'Intégrations', icon: Plug },
 ];
 
 export interface SettingsNavProps {

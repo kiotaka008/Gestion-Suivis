@@ -26,7 +26,7 @@ export function ProjectsChart({ monthlyEvolution }: { monthlyEvolution: ChartSer
         pointRadius: 4,
         pointHoverRadius: 6,
         pointBackgroundColor: colors.primary,
-        pointBorderColor: '#fff',
+        pointBorderColor: colors.surface,
         pointBorderWidth: 2,
       },
       {
@@ -38,7 +38,7 @@ export function ProjectsChart({ monthlyEvolution }: { monthlyEvolution: ChartSer
         pointRadius: 4,
         pointHoverRadius: 6,
         pointBackgroundColor: colors.success,
-        pointBorderColor: '#fff',
+        pointBorderColor: colors.surface,
         pointBorderWidth: 2,
       },
       {
@@ -50,7 +50,7 @@ export function ProjectsChart({ monthlyEvolution }: { monthlyEvolution: ChartSer
         pointRadius: 4,
         pointHoverRadius: 6,
         pointBackgroundColor: colors.warning,
-        pointBorderColor: '#fff',
+        pointBorderColor: colors.surface,
         pointBorderWidth: 2,
       },
     ],
@@ -71,7 +71,7 @@ export function ProjectsChart({ monthlyEvolution }: { monthlyEvolution: ChartSer
         },
       },
       tooltip: {
-        backgroundColor: isDark ? '#1e293b' : '#ffffff',
+        backgroundColor: colors.surface,
         titleColor: colors.textStrong,
         bodyColor: colors.text,
         borderColor: colors.grid,

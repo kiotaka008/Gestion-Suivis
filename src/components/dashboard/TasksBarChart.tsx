@@ -52,7 +52,7 @@ export function TasksBarChart({ tasksPerWeek }: { tasksPerWeek: ChartSeries }) {
         },
       },
       tooltip: {
-        backgroundColor: isDark ? '#1e293b' : '#ffffff',
+        backgroundColor: colors.surface,
         titleColor: colors.textStrong,
         bodyColor: colors.text,
         borderColor: colors.grid,
